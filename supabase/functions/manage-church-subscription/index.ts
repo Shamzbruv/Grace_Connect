@@ -203,12 +203,12 @@ Deno.serve(async (request) => {
     }
 
     if (action === "cancel") {
-      const { data: context, error: contextError } = await client.rpc(
+      const { data: beforeCancellation, error: lookupError } = await client.rpc(
         "get_web_subscription_portal_context_internal",
         { p_actor_id: user.id },
       );
-      if (contextError) throw contextError;
-      if (context?.subscription?.provider === "google_play") {
+      if (lookupError) throw lookupError;
+      if (beforeCancellation?.subscription?.provider === "google_play") {
         return response(origin, {
           error: "Manage this subscription in Google Play.",
         }, 409);

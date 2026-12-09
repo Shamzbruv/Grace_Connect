@@ -65,10 +65,11 @@ class _GooglePlaySubscriptionPanelState
             'Sign in as the church leader who started this purchase and try again.',
           );
         case 'empty':
-          if (restore)
+          if (restore) {
             _message(
               'No Grace Connect subscription was found in this Google Play account.',
             );
+          }
       }
     } on FunctionException catch (error) {
       if (mounted) {
@@ -81,11 +82,13 @@ class _GooglePlaySubscriptionPanelState
         );
       }
     } on PlatformException catch (error) {
-      if (mounted)
+      if (mounted) {
         _message(error.message ?? 'Google Play checkout is unavailable.');
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         _message('Could not refresh the subscription. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -115,8 +118,9 @@ class _GooglePlaySubscriptionPanelState
           if (snapshot.hasError ||
               snapshot.connectionState == ConnectionState.done) {
             if (widget.management.calculatedTier.customQuote ||
-                subscription?.isCurrentlyActive == true)
+                subscription?.isCurrentlyActive == true) {
               return const SizedBox.shrink();
+            }
             return Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -176,10 +180,11 @@ class _GooglePlaySubscriptionPanelState
                         : () async {
                             final opened =
                                 await GooglePlayChurchBilling.manage();
-                            if (!opened && mounted)
+                            if (!opened && mounted) {
                               _message(
                                 'Could not open Google Play subscriptions.',
                               );
+                            }
                           },
                     child: const Text('Manage in Google Play'),
                   ),
