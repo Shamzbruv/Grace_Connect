@@ -38,4 +38,16 @@ The app receives the purchase token from Google Play. The server re-reads the pu
 
 ## Internal test
 
+Play Console already has version code 42 (version 2.0.0). Use version code 43
+for the billing test and sign the release with the app's registered upload
+keystore. Load the usual signing and Android Maps settings locally, then run:
+
+```sh
+flutter pub get
+flutter build appbundle --release
+```
+
+Upload `build/app/outputs/bundle/release/app-release.aab` to the
+**Grace Connect – Google Play Billing test (43)** internal-testing draft.
+
 Add the tester to both the internal track and Play's license testers list. Use a Google Play test payment method from the Android build signed for `love.graceconnect`. Check the localized price, initial access on web and Android, restore, accelerated renewal, cancellation with time remaining, expiry, and Fygaro checkout availability after the Play subscription ends. Publish only after the first Play purchase and notification are verified for the intended church.
