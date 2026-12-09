@@ -14,12 +14,18 @@ import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
+    private var playBilling: GracePlayBilling? = null
     private var videoExporter: GraceVideoExporter? = null
     private val configChannel = "love.graceconnect/config"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         videoExporter = GraceVideoExporter(this)
+        val playBillingChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "love.graceconnect/play_billing"
+        )
+        playBilling = GracePlayBilling(this, playBillingChannel)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "love.graceconnect/media_export")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -59,6 +65,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        playBilling?.close()
         videoExporter?.cancel()
         super.onDestroy()
     }

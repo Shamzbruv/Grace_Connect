@@ -1,8 +1,6 @@
 // Subscription self-service for the public website.
 //
-// The Android app provides account support. Website transactions (starting a
-// payment, reviewing billing, requesting cancellation) happen here after the
-// church leader signs in with the same credentials they use in the app.
+// Handles Fygaro transactions for church leaders signed in on the website.
 
 import { authenticatedUser, serviceClient } from "../_shared/grace.ts";
 import { isAllowedWebSubscriptionOrigin } from "../_shared/web_subscription_origin.ts";
@@ -97,7 +95,11 @@ Deno.serve(async (request) => {
     try {
       body = JSON.parse(bodyText || "{}") as Record<string, unknown>;
     } catch (_) {
-      return response(origin, { error: "Request body must be valid JSON." }, 400);
+      return response(
+        origin,
+        { error: "Request body must be valid JSON." },
+        400,
+      );
     }
 
     const client = serviceClient();
@@ -114,7 +116,22 @@ Deno.serve(async (request) => {
         fygaroPaymentConfigFromEnv();
         checkoutReady = true;
       } catch (_) { /* Account management remains available during setup. */ }
-      return response(origin, { ok: true, context: { ...data, checkoutReady } });
+      const subscription = data?.subscription;
+      if (subscription?.provider === "google_play") {
+        subscription.canCancelOnline = false;
+        const paidThrough = Date.parse(subscription.currentPeriodEnd);
+        if (
+          subscription.autoRenews || subscription.status === "past_due" ||
+          (["active", "grace_period"].includes(subscription.status) &&
+            paidThrough > Date.now())
+        ) {
+          checkoutReady = false;
+        }
+      }
+      return response(origin, {
+        ok: true,
+        context: { ...data, checkoutReady },
+      });
     }
 
     if (action === "checkout") {
@@ -124,7 +141,11 @@ Deno.serve(async (request) => {
         return response(origin, { error: "A plan is required." }, 400);
       }
       if (!["USD", "JMD"].includes(currency)) {
-        return response(origin, { error: "A valid currency is required." }, 400);
+        return response(
+          origin,
+          { error: "A valid currency is required." },
+          400,
+        );
       }
 
       // Configuration is read before the session row is created, so a
@@ -182,6 +203,16 @@ Deno.serve(async (request) => {
     }
 
     if (action === "cancel") {
+      const { data: context, error: contextError } = await client.rpc(
+        "get_web_subscription_portal_context_internal",
+        { p_actor_id: user.id },
+      );
+      if (contextError) throw contextError;
+      if (context?.subscription?.provider === "google_play") {
+        return response(origin, {
+          error: "Manage this subscription in Google Play.",
+        }, 409);
+      }
       const reason = String(body.reason ?? "").trim().slice(0, 4000) || null;
       const { data, error } = await client.rpc(
         "request_web_subscription_cancellation_internal",
