@@ -80,6 +80,10 @@ jobs:
               + "flutter.sdk=" + os.environ["FLUTTER_ROOT"] + "\n"
           )
 
+      - name: Compile the Android Play Billing bridge
+        working-directory: android
+        run: gradle :app:compileDebugKotlin --no-daemon
+
       - name: Test Android attendance scheduler
         working-directory: android
         run: gradle :grace_attendance_background:testDebugUnitTest --no-daemon
@@ -99,5 +103,8 @@ jobs:
       # sync with the functions silently. That includes the R2 presigning
       # logic, where a wrong signature means every upload and every playback
       # URL is rejected.
+      - name: Type-check Play and Fygaro billing functions
+        run: deno check supabase/functions/google-play-church-billing/index.ts supabase/functions/manage-church-subscription/index.ts
+
       - name: Run Edge Function tests
         run: deno test supabase/functions/_shared/

@@ -134,3 +134,7 @@ verify_jwt = false
 [functions.developer-platform-operations]
 # Interactive paths validate JWTs through Auth; the scheduled worker validates its cron secret.
 verify_jwt = false
+
+# Mobile requests verify the Supabase user; Pub/Sub requests verify Google's OIDC token.
+[functions.google-play-church-billing]
+verify_jwt = false
