@@ -46,8 +46,8 @@ class AppBottomMenu extends StatelessWidget {
     _MenuItem(
       label: 'Feed',
       route: '/community',
-      icon: Icons.dynamic_feed_outlined,
-      selectedIcon: Icons.dynamic_feed,
+      icon: Icons.view_stream_outlined,
+      selectedIcon: Icons.view_stream,
       feature: AppFeature.communityRead,
     ),
     _MenuItem(
@@ -60,8 +60,8 @@ class AppBottomMenu extends StatelessWidget {
     _MenuItem(
       label: 'Home',
       route: '/dashboard',
-      icon: Icons.dashboard_outlined,
-      selectedIcon: Icons.dashboard,
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
       feature: AppFeature.appShell,
     ),
     _MenuItem(
@@ -221,58 +221,87 @@ class AppBottomMenu extends StatelessWidget {
     final effectiveSelectedIndex = selectedIndex ?? _selectedIndex(context);
     final effectiveAccess = _readAccess(context, listen: true);
 
-    return NavigationBar(
-      selectedIndex: effectiveSelectedIndex,
-      height: 72,
-      backgroundColor: theme.colorScheme.surface,
-      indicatorColor:
-          theme.colorScheme.primaryContainer.withValues(alpha: 0.75),
-      elevation: 6,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      onDestinationSelected: (index) {
-        final item = _primaryItems[index];
-        if (_isPrimaryDisabled(index, effectiveAccess)) {
-          _showLimitedNotice(context, item.feature, effectiveAccess);
-          return;
-        }
+    final colors = theme.colorScheme;
+    const reelSurface = Color(0xFF11151D);
+    final labelColor =
+        feedShowsReels ? const Color(0xFFECE8E0) : colors.onSurface;
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              size: 22,
+              color: states.contains(WidgetState.selected)
+                  ? (feedShowsReels
+                      ? const Color(0xFFF0D3A1)
+                      : colors.onSecondaryContainer)
+                  : labelColor,
+            )),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => theme.textTheme.labelMedium?.copyWith(
+                  color: labelColor,
+                  fontWeight: states.contains(WidgetState.selected)
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                )),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: NavigationBar(
+          selectedIndex: effectiveSelectedIndex,
+          height: 66,
+          backgroundColor: feedShowsReels ? reelSurface : colors.surface,
+          indicatorColor: feedShowsReels
+              ? const Color(0xFF43362A)
+              : colors.secondaryContainer,
+          elevation: 0,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          onDestinationSelected: (index) {
+            final item = _primaryItems[index];
+            if (_isPrimaryDisabled(index, effectiveAccess)) {
+              _showLimitedNotice(context, item.feature, effectiveAccess);
+              return;
+            }
 
-        final controlledSelection = onDestinationSelected;
-        if (controlledSelection != null) {
-          controlledSelection(index);
-          return;
-        }
+            final controlledSelection = onDestinationSelected;
+            if (controlledSelection != null) {
+              controlledSelection(index);
+              return;
+            }
 
-        final route = item.route;
+            final route = item.route;
 
-        if (route == null) {
-          _showMoreMenu(context);
-          return;
-        }
+            if (route == null) {
+              _showMoreMenu(context);
+              return;
+            }
 
-        _navigateTo(context, route, effectiveAccess);
-      },
-      destinations: [
-        for (var index = 0; index < _primaryItems.length; index++)
-          NavigationDestination(
-            icon: _longPressable(
-              index,
-              _menuIcon(
-                context,
-                _iconFor(index, selected: false),
-                disabled: _isPrimaryDisabled(index, effectiveAccess),
+            _navigateTo(context, route, effectiveAccess);
+          },
+          destinations: [
+            for (var index = 0; index < _primaryItems.length; index++)
+              NavigationDestination(
+                icon: _longPressable(
+                  index,
+                  _menuIcon(
+                    context,
+                    _iconFor(index, selected: false),
+                    disabled: _isPrimaryDisabled(index, effectiveAccess),
+                  ),
+                ),
+                selectedIcon: _longPressable(
+                  index,
+                  _menuIcon(
+                    context,
+                    _iconFor(index, selected: true),
+                    disabled: _isPrimaryDisabled(index, effectiveAccess),
+                  ),
+                ),
+                label: _labelFor(index),
               ),
-            ),
-            selectedIcon: _longPressable(
-              index,
-              _menuIcon(
-                context,
-                _iconFor(index, selected: true),
-                disabled: _isPrimaryDisabled(index, effectiveAccess),
-              ),
-            ),
-            label: _labelFor(index),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 

@@ -367,10 +367,7 @@ class _AttendanceScreenState extends State<AttendanceScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Attendance History',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Attendance'),
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
@@ -381,18 +378,15 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                   Navigator.pushNamed(context, '/schedule_management'),
               icon: const Icon(Icons.event_available_outlined),
             ),
-          TextButton.icon(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                    builder: (context) => const RemoteAttendanceScreen()),
-              );
-            },
-            icon: const Icon(Icons.wifi_tethering, color: Colors.indigo),
-            label: Text('Remote Check-In',
-                style: GoogleFonts.poppins(
-                    color: Colors.indigo, fontWeight: FontWeight.w600)),
+          IconButton(
+            tooltip: 'Remote check-in',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const RemoteAttendanceScreen(),
+              ),
+            ),
+            icon: const Icon(Icons.wifi_tethering),
           ),
           const SizedBox(width: 8),
         ],
@@ -421,29 +415,58 @@ class _AttendanceScreenState extends State<AttendanceScreen>
               padding: const EdgeInsets.all(16.0),
               children: [
                 _buildActiveServiceCard(context, user),
-                const SizedBox(height: 16),
-                _buildGpsStatusCard(context, user),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                        child: _buildStatCard(context, 'Present',
-                            stats['present']!, Colors.green)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: _buildStatCard(
-                            context, 'Late', stats['late']!, Colors.orange)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: _buildStatCard(
-                            context, 'Absent', stats['absent']!, Colors.red)),
-                  ],
+                const SizedBox(height: 8),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: ExpansionTile(
+                    leading: const Icon(Icons.location_on_outlined),
+                    title: const Text('Automatic check-in'),
+                    subtitle: Text(_autoCheckIn
+                        ? 'Enabled on this device'
+                        : 'Off on this device'),
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    children: [_buildGpsStatusCard(context, user)],
+                  ),
                 ),
-                const SizedBox(height: 16),
-                _buildAttendanceAnalysis(context, filteredRecords, stats),
-                const SizedBox(height: 16),
-                _buildAttendanceCalendar(context, filteredRecords),
-                const SizedBox(height: 20),
+                const SizedBox(height: 8),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: ExpansionTile(
+                    leading: const Icon(Icons.bar_chart_outlined),
+                    title: const Text('Attendance insights'),
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    childrenPadding: const EdgeInsets.symmetric(horizontal: 8),
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                              child: _buildStatCard(context, 'Present',
+                                  stats['present']!, Colors.green)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                              child: _buildStatCard(context, 'Late',
+                                  stats['late']!, Colors.orange)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                              child: _buildStatCard(context, 'Absent',
+                                  stats['absent']!, Colors.red)),
+                        ],
+                      ),
+                      _buildAttendanceAnalysis(context, filteredRecords, stats),
+                      _buildAttendanceCalendar(context, filteredRecords),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 17),
+                Text(
+                  'Recent attendance',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 5),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -459,10 +482,14 @@ class _AttendanceScreenState extends State<AttendanceScreen>
                             if (selected) setState(() => _filter = filter);
                           },
                           backgroundColor: Theme.of(context).cardColor,
-                          selectedColor: Theme.of(context).colorScheme.primary,
+                          selectedColor:
+                              Theme.of(context).colorScheme.secondaryContainer,
+                          showCheckmark: false,
                           labelStyle: TextStyle(
                             color: isSelected
-                                ? Theme.of(context).colorScheme.onPrimary
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .onSecondaryContainer
                                 : Theme.of(context).textTheme.bodyMedium?.color,
                             fontWeight: isSelected
                                 ? FontWeight.bold
@@ -774,40 +801,71 @@ class _AttendanceScreenState extends State<AttendanceScreen>
     final isEarly =
         scheduledStart != null && DateTime.now().isBefore(scheduledStart);
 
+    final colors = theme.colorScheme;
+    final verifiedColor = theme.brightness == Brightness.light
+        ? const Color(0xFF235746)
+        : const Color(0xFFA6D9BC);
+    final verifiedSurface = theme.brightness == Brightness.light
+        ? const Color(0xFFE8F0EA)
+        : const Color(0xFF1F372F);
+    final title = isVerified
+        ? 'You’re checked in.'
+        : pendingSync
+            ? 'Check-in saved on this device'
+            : hasActive
+                ? serviceName
+                : 'Check-in is closed';
+
     return AppCard(
-      color: hasActive
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.18)
-          : null,
-      border: Border.all(
-        color: hasActive
-            ? theme.colorScheme.primary.withValues(alpha: 0.35)
-            : theme.dividerColor.withValues(alpha: 0.14),
-      ),
+      color: isVerified ? verifiedSurface : null,
+      margin: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                hasActive ? Icons.church_outlined : Icons.event_busy_outlined,
-                color: hasActive
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
+              CircleAvatar(
+                backgroundColor:
+                    isVerified ? verifiedColor : colors.secondaryContainer,
+                foregroundColor:
+                    isVerified ? verifiedSurface : colors.onSecondaryContainer,
+                child: Icon(
+                  isVerified
+                      ? Icons.check
+                      : hasActive
+                          ? Icons.church_outlined
+                          : Icons.event_busy_outlined,
+                ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  hasActive ? serviceName : 'Check-in Is Not Open',
-                  style: GoogleFonts.poppins(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 17,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isVerified || pendingSync)
+                      Text(
+                        serviceName,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: isVerified
+                              ? verifiedColor
+                              : colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    Text(
+                      title,
+                      style: GoogleFonts.lora(
+                        fontWeight: FontWeight.w500,
+                        fontSize: 21,
+                        color: isVerified ? verifiedColor : colors.onSurface,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (_isPromptLoading)
-                const SizedBox(
-                  width: 18,
-                  height: 18,
+                const SizedBox.square(
+                  dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
             ],

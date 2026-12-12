@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../models/reel.dart';
 import '../../services/media_playback_coordinator.dart';
+import '../../widgets/menu_motion.dart';
 import '../reels/reel_grace_screen.dart';
 import 'community_feed_screen.dart';
 
 /// Host for the Feed destination's two modes.
 ///
-/// An IndexedStack rather than swapping children: the Community Feed keeps
-/// its scroll position, loaded posts and in-flight state while Reel Grace is
-/// showing, so toggling back is instant and does not re-query. Reel Grace is
-/// likewise kept alive so returning to it lands on the same reel.
+/// Both panels stay mounted, retaining loaded posts, the current reel,
+/// and scroll position throughout the reveal.
 class FeedHubScreen extends StatefulWidget {
   const FeedHubScreen({
     super.key,
@@ -34,6 +33,8 @@ class FeedHubController extends ValueNotifier<PrimaryFeedMode> {
   void toggle() => value = value == PrimaryFeedMode.community
       ? PrimaryFeedMode.reelGrace
       : PrimaryFeedMode.community;
+
+  void showReels() => value = PrimaryFeedMode.reelGrace;
 
   void showCommunity() => value = PrimaryFeedMode.community;
 }
@@ -65,16 +66,18 @@ class _FeedHubScreenState extends State<FeedHubScreen> {
   @override
   Widget build(BuildContext context) {
     final mode = _controller.value;
-    return IndexedStack(
-      index: mode == PrimaryFeedMode.community ? 0 : 1,
-      children: [
-        CommunityFeedScreen(
-          showBottomMenu: false,
-          showFindChurchAction: widget.showFindChurchAction,
-        ),
-        ReelGraceScreen(
-            isActive: widget.isActive && mode == PrimaryFeedMode.reelGrace),
-      ],
+    return MenuPanelReveal(
+      revealed: mode == PrimaryFeedMode.reelGrace,
+      animate: widget.isActive,
+      background: CommunityFeedScreen(
+        showBottomMenu: false,
+        showFindChurchAction: widget.showFindChurchAction,
+        onShowReels: _controller.showReels,
+      ),
+      foreground: ReelGraceScreen(
+        isActive: widget.isActive && mode == PrimaryFeedMode.reelGrace,
+        onShowCommunity: _controller.showCommunity,
+      ),
     );
   }
 }

@@ -671,9 +671,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
           }
 
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Scaffold(
-              body: Center(child: CircularProgressIndicator()),
-            );
+            return const SplashScreen();
           }
 
           return const LandingPage();
