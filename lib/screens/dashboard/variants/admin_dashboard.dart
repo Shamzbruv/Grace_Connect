@@ -19,7 +19,7 @@ class AdminDashboard extends StatefulWidget {
 }
 
 class _AdminDashboardState extends State<AdminDashboard> {
-  (String, String)? _identity;
+  (String, String, bool)? _identity;
   Future<ChurchStats>? _stats;
   Future<Church?>? _church;
 
@@ -28,11 +28,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
     super.didChangeDependencies();
     final profile = context.watch<UserRoleProvider>().userProfile;
     final churchId = profile?.churchId.trim() ?? '';
-    final identity = (profile?.uid ?? '', churchId);
-    if (_identity == identity) return;
-    _identity = identity;
     final canLoad = churchId.isNotEmpty &&
         profile?.capabilities.canManageMembersBasic == true;
+    final identity = (profile?.uid ?? '', churchId, canLoad);
+    if (_identity == identity) return;
+    _identity = identity;
     _stats = canLoad ? ChurchStatsService().getStats(churchId) : null;
     _church = canLoad ? ChurchService().getChurch(churchId) : null;
   }
