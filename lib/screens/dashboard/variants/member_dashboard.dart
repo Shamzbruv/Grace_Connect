@@ -71,7 +71,7 @@ class _MemberDashboardState extends State<MemberDashboard> {
       showInbox: false,
       children: [
         FutureBuilder<Church?>(
-          key: ValueKey(_identity),
+          key: ValueKey(('church', _identity)),
           future: _church,
           builder: (context, churchSnapshot) {
             final church = churchSnapshot.data;
@@ -129,7 +129,7 @@ class _MemberDashboardState extends State<MemberDashboard> {
         ),
         const SizedBox(height: 17),
         FutureBuilder<DailyMotivation?>(
-          key: ValueKey(_identity),
+          key: ValueKey(('daily-word', _identity)),
           future: _dailyWord,
           builder: (context, snapshot) {
             final item = snapshot.data;
@@ -207,7 +207,7 @@ class _MemberDashboardState extends State<MemberDashboard> {
             ],
           ),
           FutureBuilder<List<EventModel>>(
-            key: ValueKey(_identity),
+            key: ValueKey(('events', _identity)),
             future: _events,
             builder: (context, snapshot) {
               final now = DateTime.now();

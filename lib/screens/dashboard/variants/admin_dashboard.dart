@@ -58,7 +58,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         title: 'Church Admin',
         children: [
           FutureBuilder<Church?>(
-            key: ValueKey(_identity),
+            key: ValueKey(('church', _identity)),
             future: _church,
             builder: (context, snapshot) {
               final name = snapshot.data?.name.trim() ?? '';
@@ -87,7 +87,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           ),
           const SizedBox(height: 13),
           FutureBuilder<ChurchStats>(
-            key: ValueKey(_identity),
+            key: ValueKey(('stats', _identity)),
             future: _stats,
             builder: (context, snapshot) {
               final stats = snapshot.data;
