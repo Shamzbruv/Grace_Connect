@@ -1,247 +1,406 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import '../../../../theme/app_colors.dart';
-import '../../../../models/service_schedule.dart';
-import '../../../../providers/user_role_provider.dart';
-import '../../../../services/church_service.dart';
-import '../widgets/dashboard_scaffold.dart';
-import '../widgets/action_card.dart';
 
-class MemberDashboard extends StatelessWidget {
+import '../../../models/church_model.dart';
+import '../../../models/daily_motivation.dart';
+import '../../../models/event_model.dart';
+import '../../../models/service_schedule.dart';
+import '../../../providers/user_role_provider.dart';
+import '../../../services/church_service.dart';
+import '../../../services/daily_motivation_service.dart';
+import '../../../services/event_service.dart';
+import '../../../theme/app_colors.dart';
+import '../../../utils/church_time.dart';
+import '../widgets/dashboard_scaffold.dart';
+
+class MemberDashboard extends StatefulWidget {
   const MemberDashboard({super.key});
 
   @override
+  State<MemberDashboard> createState() => _MemberDashboardState();
+}
+
+class _MemberDashboardState extends State<MemberDashboard> {
+  static const _shortcuts = [
+    (Icons.fact_check_outlined, 'Attendance', '/attendance'),
+    (Icons.campaign_outlined, 'Announcements', '/announcements'),
+    (Icons.groups_outlined, 'Study Groups', '/study_groups'),
+    (Icons.favorite_border, 'Giving', '/donations'),
+  ];
+
+  (String, String)? _identity;
+  Future<Church?>? _church;
+  Stream<List<ServiceSchedule>>? _schedules;
+  Future<List<EventModel>>? _events;
+  late Future<DailyMotivation?> _dailyWord;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final profile = context.watch<UserRoleProvider>().userProfile;
+    final churchId = profile?.churchId.trim() ?? '';
+    final identity = (profile?.uid ?? '', churchId);
+    if (_identity == identity) return;
+    _identity = identity;
+    _dailyWord = DailyMotivationService().fetchToday();
+    if (churchId.isEmpty) {
+      _church = null;
+      _schedules = null;
+      _events = null;
+    } else {
+      final churchService = ChurchService();
+      _church = churchService.getChurch(churchId);
+      _schedules = churchService.getSchedules(churchId);
+      _events = EventService().fetchEvents(churchId);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final userProfile = context.watch<UserRoleProvider>().userProfile;
-    final churchId = userProfile?.churchId ?? '';
+    final profile = context.watch<UserRoleProvider>().userProfile;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final firstName =
+        profile?.fullName.trim().split(RegExp(r'\s+')).first ?? '';
 
     return DashboardScaffold(
-      title: 'Welcome Home',
+      title: 'Grace Connect',
+      showBrandMark: true,
+      showInbox: false,
       children: [
-        _buildNextServiceCard(context, churchId),
-        const SizedBox(height: 24),
-        Text('Quick Access', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: 1.4,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          children: [
-            _buildGridAction(context, 'Testimony', Icons.auto_awesome_outlined,
-                () => Navigator.pushNamed(context, '/testimonies')),
-            _buildGridAction(context, 'Announcements', Icons.campaign_outlined,
-                () => Navigator.pushNamed(context, '/announcements')),
-            _buildGridAction(context, 'Groups', Icons.group_work,
-                () => Navigator.pushNamed(context, '/study_groups')),
-            _buildGridAction(context, 'Give', Icons.favorite,
-                () => Navigator.pushNamed(context, '/donations')),
-            _buildGridAction(context, 'Bible Quiz', Icons.quiz_outlined,
-                () => Navigator.pushNamed(context, '/daily_bible_quiz')),
-            _buildGridAction(
-                context,
-                'Attendance',
-                Icons.checklist_rtl_outlined,
-                () => Navigator.pushNamed(context, '/attendance')),
-          ],
+        FutureBuilder<Church?>(
+          key: ValueKey(_identity),
+          future: _church,
+          builder: (context, churchSnapshot) {
+            final church = churchSnapshot.data;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (church != null && church.name.trim().isNotEmpty) ...[
+                  Text(
+                    church.name.toUpperCase(),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colors.secondary,
+                      letterSpacing: 1,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                ],
+                Text(
+                  firstName.isEmpty ? 'Welcome home.' : 'Welcome, $firstName.',
+                  style: GoogleFonts.lora(
+                    fontSize: 34,
+                    height: 1.12,
+                    letterSpacing: -1.35,
+                    fontWeight: FontWeight.w500,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                _buildNextService(context, church),
+              ],
+            );
+          },
         ),
-        const SizedBox(height: 24),
-        ActionCard(
-          title: 'Daily Word',
-          description: 'Start today with encouragement and Scripture',
-          icon: Icons.wb_sunny_outlined,
-          onTap: () => Navigator.pushNamed(context, '/daily_word'),
+        const SizedBox(height: 17),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(12) > 16
+                ? 2
+                : 4;
+            const spacing = 4.0;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: 8,
+              children: [
+                for (final (icon, label, route) in _shortcuts)
+                  SizedBox(
+                    width: (constraints.maxWidth - spacing * (columns - 1)) /
+                        columns,
+                    child: _Shortcut(icon: icon, label: label, route: route),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 17),
+        FutureBuilder<DailyMotivation?>(
+          key: ValueKey(_identity),
+          future: _dailyWord,
+          builder: (context, snapshot) {
+            final item = snapshot.data;
+            final title = item?.title.trim() ?? '';
+            final reference = item?.scriptureReference.trim() ?? '';
+            return Card(
+              color: colors.secondaryContainer,
+              margin: EdgeInsets.zero,
+              child: InkWell(
+                onTap: () => Navigator.pushNamed(context, '/daily_word'),
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'DAILY WORD',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colors.onSecondaryContainer,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              title.isEmpty || title == 'Daily Word'
+                                  ? 'Scripture and encouragement'
+                                  : title,
+                              style: GoogleFonts.lora(
+                                color: colors.onSecondaryContainer,
+                                fontSize: 18,
+                              ),
+                            ),
+                            if (reference.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                reference,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colors.onSecondaryContainer,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(Icons.arrow_forward,
+                          color: colors.onSecondaryContainer),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        if (_events != null) ...[
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'Coming up',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pushNamed(context, '/events'),
+                child: const Text('All events'),
+              ),
+            ],
+          ),
+          FutureBuilder<List<EventModel>>(
+            key: ValueKey(_identity),
+            future: _events,
+            builder: (context, snapshot) {
+              final now = DateTime.now();
+              final upcoming = (snapshot.data ?? const <EventModel>[])
+                  .where((event) => event.endDate.isAfter(now))
+                  .firstOrNull;
+              if (upcoming != null) return _UpcomingEvent(event: upcoming);
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const LinearProgressIndicator();
+              }
+              return Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Text(
+                  snapshot.hasError
+                      ? 'Events are temporarily unavailable.'
+                      : 'No upcoming events have been posted.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+        const SizedBox(height: 9),
+        Wrap(
+          spacing: 4,
+          children: [
+            TextButton.icon(
+              onPressed: () => Navigator.pushNamed(context, '/testimonies'),
+              icon: const Icon(Icons.auto_awesome_outlined, size: 17),
+              label: const Text('Testimonies'),
+            ),
+            TextButton.icon(
+              onPressed: () =>
+                  Navigator.pushNamed(context, '/daily_bible_quiz'),
+              icon: const Icon(Icons.quiz_outlined, size: 17),
+              label: const Text('Bible Quiz'),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildGridAction(
-      BuildContext context, String label, IconData icon, VoidCallback onTap) {
+  Widget _buildNextService(BuildContext context, Church? church) {
+    if (_schedules == null) {
+      return _NextServiceCard(
+        title: 'Join a church',
+        subtitle: 'Link your profile to see your church’s next service.',
+        action: 'Find Church',
+        onTap: () => Navigator.pushNamed(context, '/settings'),
+      );
+    }
+
+    return StreamBuilder<List<ServiceSchedule>>(
+      stream: _schedules,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const _NextServiceCard(
+            title: 'Loading next service…',
+            subtitle: 'Checking your church schedule.',
+          );
+        }
+
+        final zone = _scheduleZone(church?.timezone);
+        final next = _nextService(
+          snapshot.data ?? const [],
+          DateTime.now(),
+          zone,
+        );
+        if (next == null) {
+          return _NextServiceCard(
+            title: snapshot.hasError
+                ? 'Schedule unavailable'
+                : 'No upcoming service',
+            subtitle: snapshot.hasError
+                ? 'Your church schedule could not be loaded.'
+                : 'Your church hasn’t posted a recurring service yet.',
+            action: 'View Events',
+            onTap: () => Navigator.pushNamed(context, '/events'),
+          );
+        }
+
+        final (schedule, startsAt) = next;
+        final local = zone?.local(startsAt) ?? startsAt;
+        return _NextServiceCard(
+          title:
+              schedule.name.trim().isEmpty ? 'Church Service' : schedule.name,
+          subtitle:
+              '${DateFormat('EEEE').format(local)} · ${DateFormat.jm().format(local)}',
+          action: 'Watch live',
+          actionIcon: Icons.play_arrow_rounded,
+          onTap: () => Navigator.pushNamed(context, '/live_streaming'),
+          showPhoto: true,
+        );
+      },
+    );
+  }
+
+  ChurchTime? _scheduleZone(String? name) {
+    if (name == null || name.trim().isEmpty) return null;
+    try {
+      return ChurchTime(name);
+    } on ArgumentError {
+      return null;
+    } on Exception {
+      return null;
+    }
+  }
+
+  (ServiceSchedule, DateTime)? _nextService(
+    List<ServiceSchedule> schedules,
+    DateTime now,
+    ChurchTime? zone,
+  ) {
+    final localNow = zone?.local(now) ?? now;
+    (ServiceSchedule, DateTime)? next;
+    for (final schedule in schedules) {
+      final parts = schedule.startTime.split(':');
+      if (!schedule.attendanceEnabled || parts.length < 2) continue;
+      final hour = int.tryParse(parts[0]);
+      final minute = int.tryParse(parts[1]);
+      if (hour == null ||
+          hour < 0 ||
+          hour > 23 ||
+          minute == null ||
+          minute < 0 ||
+          minute > 59 ||
+          schedule.dayOfWeek < 1 ||
+          schedule.dayOfWeek > 7) {
+        continue;
+      }
+      final days = (schedule.dayOfWeek - localNow.weekday) % 7;
+      DateTime occurrence(int offset) {
+        final day =
+            DateTime(localNow.year, localNow.month, localNow.day + offset);
+        return zone?.at(day, hour, minute) ??
+            DateTime(day.year, day.month, day.day, hour, minute);
+      }
+
+      var startsAt = occurrence(days);
+      if (!startsAt.isAfter(now)) startsAt = occurrence(days + 7);
+      if (next == null || startsAt.isBefore(next.$2)) {
+        next = (schedule, startsAt);
+      }
+    }
+    return next;
+  }
+}
+
+class _Shortcut extends StatelessWidget {
+  const _Shortcut(
+      {required this.icon, required this.label, required this.route});
+
+  final IconData icon;
+  final String label;
+  final String route;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.cardTheme.color,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.1)),
-        ),
+      onTap: () => Navigator.pushNamed(context, route),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 28, color: theme.colorScheme.primary),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: colors.secondaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 22, color: colors.onSecondaryContainer),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  Widget _buildNextServiceCard(BuildContext context, String churchId) {
-    if (churchId.isEmpty) {
-      return _NextServiceCard(
-        title: 'Join a church',
-        subtitle:
-            'Your next service will show here once your profile is linked.',
-        buttonLabel: 'Find Church',
-        onPressed: () => Navigator.pushNamed(context, '/settings'),
-      );
-    }
-
-    return StreamBuilder<List<ServiceSchedule>>(
-      stream: ChurchService().getSchedules(churchId),
-      builder: (context, snapshot) {
-        final schedules = snapshot.data ?? const <ServiceSchedule>[];
-        final next = _nextServiceFromSchedules(schedules);
-
-        if (snapshot.connectionState == ConnectionState.waiting &&
-            schedules.isEmpty) {
-          return const _NextServiceCard(
-            title: 'Loading next service...',
-            subtitle: 'Checking your church service schedule',
-            isLoading: true,
-          );
-        }
-
-        if (snapshot.hasError && schedules.isEmpty) {
-          return _NextServiceCard(
-            title: 'Next service unavailable',
-            subtitle: 'Could not load the church schedule right now.',
-            buttonLabel: 'View Events',
-            onPressed: () => Navigator.pushNamed(context, '/events'),
-          );
-        }
-
-        if (next == null) {
-          return _NextServiceCard(
-            title: 'No upcoming service',
-            subtitle: 'No recurring service schedule has been published yet.',
-            buttonLabel: 'View Events',
-            onPressed: () => Navigator.pushNamed(context, '/events'),
-          );
-        }
-
-        return _NextServiceCard(
-          title: next.schedule.name.isEmpty
-              ? 'Church Service'
-              : next.schedule.name,
-          subtitle:
-              '${_formatServiceDate(next.startsAt)} • ${_formatServiceTimeRange(next.schedule)}',
-          buttonLabel: 'Watch Live',
-          onPressed: () => Navigator.pushNamed(context, '/live_streaming'),
-        );
-      },
-    );
-  }
-
-  _NextServiceInfo? _nextServiceFromSchedules(List<ServiceSchedule> schedules) {
-    final now = DateTime.now();
-    final upcoming = schedules
-        .where((schedule) => schedule.attendanceEnabled)
-        .map((schedule) {
-          final startsAt = _nextOccurrence(now, schedule);
-          if (startsAt == null) return null;
-          return _NextServiceInfo(schedule: schedule, startsAt: startsAt);
-        })
-        .whereType<_NextServiceInfo>()
-        .toList()
-      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-
-    return upcoming.isEmpty ? null : upcoming.first;
-  }
-
-  DateTime? _nextOccurrence(DateTime now, ServiceSchedule schedule) {
-    final start = _parseTime(schedule.startTime);
-    if (start == null) return null;
-
-    final daysUntil = (schedule.dayOfWeek - now.weekday) % 7;
-    final date =
-        DateTime(now.year, now.month, now.day).add(Duration(days: daysUntil));
-    var startsAt = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      start.hour,
-      start.minute,
-    );
-
-    if (!startsAt.isAfter(now)) {
-      startsAt = startsAt.add(const Duration(days: 7));
-    }
-
-    return startsAt;
-  }
-
-  _ClockTime? _parseTime(String value) {
-    final parts = value.split(':');
-    if (parts.length < 2) return null;
-
-    final hour = int.tryParse(parts[0]);
-    final minute = int.tryParse(parts[1]);
-    if (hour == null || minute == null) return null;
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-    return _ClockTime(hour, minute);
-  }
-
-  String _formatServiceDate(DateTime date) {
-    final today = DateTime.now();
-    final tomorrow = today.add(const Duration(days: 1));
-    final dateOnly = DateTime(date.year, date.month, date.day);
-    final todayOnly = DateTime(today.year, today.month, today.day);
-    final tomorrowOnly = DateTime(tomorrow.year, tomorrow.month, tomorrow.day);
-
-    if (dateOnly == todayOnly) return 'Today';
-    if (dateOnly == tomorrowOnly) return 'Tomorrow';
-
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-
-    return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}';
-  }
-
-  String _formatServiceTimeRange(ServiceSchedule schedule) {
-    final start = _formatTime(schedule.startTime);
-    final end = _formatTime(schedule.endTime);
-    if (end.isEmpty || end == start) return start;
-    return '$start - $end';
-  }
-
-  String _formatTime(String value) {
-    final time = _parseTime(value);
-    if (time == null) return '';
-
-    final suffix = time.hour >= 12 ? 'PM' : 'AM';
-    final hour12 = time.hour % 12 == 0 ? 12 : time.hour % 12;
-    final minute = time.minute.toString().padLeft(2, '0');
-    return '$hour12:$minute $suffix';
   }
 }
 
@@ -249,113 +408,139 @@ class _NextServiceCard extends StatelessWidget {
   const _NextServiceCard({
     required this.title,
     required this.subtitle,
-    this.buttonLabel,
-    this.onPressed,
-    this.isLoading = false,
+    this.action,
+    this.actionIcon = Icons.arrow_forward,
+    this.onTap,
+    this.showPhoto = false,
   });
 
   final String title;
   final String subtitle;
-  final String? buttonLabel;
-  final VoidCallback? onPressed;
-  final bool isLoading;
+  final String? action;
+  final IconData actionIcon;
+  final VoidCallback? onTap;
+  final bool showPhoto;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          )
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Stack(
         children: [
-          Row(
-            children: [
-              const Icon(Icons.church, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(
-                'Next Service',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleSmall
-                    ?.copyWith(color: Colors.white70),
+          const Positioned.fill(child: ColoredBox(color: AppColors.primary)),
+          if (showPhoto)
+            Positioned.fill(
+              child: Image.asset(
+                'assets/worship_background.jpg',
+                fit: BoxFit.cover,
+                alignment: Alignment.centerRight,
+                excludeFromSemantics: true,
               ),
-              if (isLoading) ...[
-                const Spacer(),
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: Colors.white),
-          ),
-          if (buttonLabel != null) ...[
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: onPressed,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.secondary,
-                foregroundColor: Colors.black,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(buttonLabel!),
             ),
-          ],
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFA10141C), Color(0x8310141C)],
+                ),
+              ),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 184),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 19),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'NEXT SERVICE',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: AppColors.paleGold,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    title,
+                    style: GoogleFonts.lora(
+                      color: AppColors.surface,
+                      fontSize: 28,
+                      height: 1.1,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.surface,
+                    ),
+                  ),
+                  if (action != null) ...[
+                    const SizedBox(height: 11),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.paleGold,
+                        foregroundColor: AppColors.primary,
+                        minimumSize: const Size(0, 42),
+                      ),
+                      onPressed: onTap,
+                      icon: Icon(actionIcon, size: 18),
+                      label: Text(action!),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _NextServiceInfo {
-  const _NextServiceInfo({
-    required this.schedule,
-    required this.startsAt,
-  });
+class _UpcomingEvent extends StatelessWidget {
+  const _UpcomingEvent({required this.event});
 
-  final ServiceSchedule schedule;
-  final DateTime startsAt;
-}
+  final EventModel event;
 
-class _ClockTime {
-  const _ClockTime(this.hour, this.minute);
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final date = event.date.toLocal();
+    final meta = [
+      DateFormat.jm().format(date),
+      if (event.location.trim().isNotEmpty) event.location,
+    ].join(' · ');
 
-  final int hour;
-  final int minute;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: Container(
+          width: 47,
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            color: colors.secondaryContainer,
+          ),
+          child: Text(
+            '${DateFormat.MMM().format(date).toUpperCase()}\n${date.day}',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: colors.onSecondaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+        ),
+        title: Text(event.title),
+        subtitle: Text(meta, maxLines: 2, overflow: TextOverflow.ellipsis),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.pushNamed(context, '/events'),
+      ),
+    );
+  }
 }

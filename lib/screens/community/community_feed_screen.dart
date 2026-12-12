@@ -51,12 +51,14 @@ class CommunityFeedScreen extends StatefulWidget {
     this.limitedAccessTitle,
     this.limitedAccessMessage,
     this.showFindChurchAction = true,
+    this.onShowReels,
   });
 
   final bool showBottomMenu;
   final String? limitedAccessTitle;
   final String? limitedAccessMessage;
   final bool showFindChurchAction;
+  final VoidCallback? onShowReels;
 
   @override
   State<CommunityFeedScreen> createState() => _CommunityFeedScreenState();
@@ -1540,7 +1542,44 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen>
     );
 
     return AppScaffold(
-      title: 'Community Feed',
+      title: 'Community',
+      appBarBottom: widget.onShowReels == null
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(51),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 3),
+                child: SizedBox(
+                  width: 568,
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, label: Text('Community')),
+                      ButtonSegment(value: true, label: Text('Reel Grace')),
+                    ],
+                    selected: const {false},
+                    showSelectedIcon: false,
+                    style: ButtonStyle(
+                      side: WidgetStatePropertyAll(
+                        BorderSide(color: theme.colorScheme.outlineVariant),
+                      ),
+                      backgroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.selected)
+                            ? theme.colorScheme.secondaryContainer
+                            : theme.colorScheme.surface,
+                      ),
+                      foregroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.selected)
+                            ? theme.colorScheme.onSecondaryContainer
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    onSelectionChanged: (selection) {
+                      if (selection.contains(true)) widget.onShowReels?.call();
+                    },
+                  ),
+                ),
+              ),
+            ),
       leading: IconButton(
         tooltip: 'Search feed',
         icon: const Icon(Icons.search),
@@ -1745,7 +1784,26 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen>
 
     if (itemIndex == 0) return _buildStoriesSection(context, churchId);
     if (itemIndex == 1) return _buildFeedScopeSummary(context, churchId);
-    if (itemIndex == 2) return const Divider(height: 1);
+    if (itemIndex == 2) {
+      if (_isBrowseOnly(churchId)) return const Divider(height: 1);
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: AppCard(
+          margin: EdgeInsets.zero,
+          onTap: _showPostComposerSheet,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text('Share an update',
+                    style: Theme.of(context).textTheme.bodyMedium),
+              ),
+              const Icon(Icons.add_circle_outline, size: 24),
+            ],
+          ),
+        ),
+      );
+    }
 
     var contentIndex = itemIndex - 3;
     if (hasConnectionNotice) {
@@ -1821,48 +1879,52 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen>
   ) {
     final theme = Theme.of(context);
     final effectiveScope = _effectiveFeedScope(activeChurchId);
-    final subtitle = _isBrowseOnly(activeChurchId)
-        ? 'Showing public posts shared across Grace Connect'
-        : switch (effectiveScope) {
-            'discover' => 'Showing public posts across Grace Connect',
-            'following' => 'Showing posts from people and circles you follow',
-            'custom' =>
-              _selectedFeedLabel ?? 'Shared posts from selected churches',
-            _ => 'Showing your church',
-          };
+    if (_isBrowseOnly(activeChurchId)) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Text(
+          'Public posts across Grace Connect',
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      color: theme.colorScheme.surface,
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+      child: Wrap(
+        spacing: 6,
         children: [
-          Icon(
-            effectiveScope == 'discover'
-                ? Icons.public_outlined
-                : effectiveScope == 'following'
-                    ? Icons.people_alt_outlined
-                    : effectiveScope == 'custom'
-                        ? Icons.filter_alt_outlined
-                        : Icons.church_outlined,
-            size: 18,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
+          for (final (scope, label) in [
+            if (activeChurchId.isNotEmpty) ('church', 'My Church'),
+            ('following', 'Following'),
+            ('discover', 'Discover'),
+            if (effectiveScope == 'custom')
+              ('custom', _selectedFeedLabel ?? 'Filtered feed'),
+          ])
+            ChoiceChip(
+              label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              selected: effectiveScope == scope,
+              showCheckmark: false,
+              onSelected: (selected) {
+                if (selected) _applyFeedScope(scope);
+              },
             ),
-          ),
         ],
       ),
     );
+  }
+
+  void _applyFeedScope(String scope) {
+    if (scope == _feedScope) return;
+    setState(() {
+      _feedScope = scope;
+      _selectedFeedChurchIds = null;
+      _selectedFeedLabel = null;
+      _feedRefreshToken++;
+    });
+    unawaited(_saveFeedScopePreferences());
   }
 
   Widget _buildLimitedAccessNotice(BuildContext context) {
@@ -1928,20 +1990,9 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen>
     final theme = Theme.of(context);
     final effectiveScope = _effectiveFeedScope(ownChurchId);
 
-    void applyScope({
-      required String scope,
-      List<String>? churchIds,
-      String? label,
-    }) {
-      final navigator = Navigator.of(context);
-      setState(() {
-        _feedScope = scope;
-        _selectedFeedChurchIds = churchIds;
-        _selectedFeedLabel = label;
-        _feedRefreshToken++;
-      });
-      unawaited(_saveFeedScopePreferences());
-      navigator.maybePop();
+    void applyScope(String scope) {
+      _applyFeedScope(scope);
+      Navigator.maybePop(context);
     }
 
     return Drawer(
@@ -1962,21 +2013,21 @@ class _CommunityFeedScreenState extends State<CommunityFeedScreen>
               icon: Icons.church_outlined,
               onSelected: ownChurchId.trim().isEmpty
                   ? null
-                  : () => applyScope(scope: 'church'),
+                  : () => applyScope('church'),
             ),
             const SizedBox(height: 10),
             _FeedScopeChip(
               label: 'Following',
               selected: _feedScope == 'following',
               icon: Icons.people_alt_outlined,
-              onSelected: () => applyScope(scope: 'following'),
+              onSelected: () => applyScope('following'),
             ),
             const SizedBox(height: 10),
             _FeedScopeChip(
               label: 'Discover',
               selected: effectiveScope == 'discover',
               icon: Icons.public_outlined,
-              onSelected: () => applyScope(scope: 'discover'),
+              onSelected: () => applyScope('discover'),
             ),
             const SizedBox(height: 10),
             _FeedScopeChip(

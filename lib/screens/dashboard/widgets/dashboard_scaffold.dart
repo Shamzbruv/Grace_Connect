@@ -5,18 +5,23 @@ import '../../../providers/user_role_provider.dart';
 import '../../../services/notification_service.dart';
 import '../../../widgets/app_bottom_menu.dart';
 import '../../../widgets/inbox_icon_button.dart';
+import '../../../widgets/grace_brand_mark.dart';
 import '../../../widgets/main_tab_scope.dart';
 
 class DashboardScaffold extends StatelessWidget {
   final String title;
   final List<Widget> children;
   final Widget? fab;
+  final bool showBrandMark;
+  final bool showInbox;
 
   const DashboardScaffold({
     super.key,
     required this.title,
     required this.children,
     this.fab,
+    this.showBrandMark = false,
+    this.showInbox = true,
   });
 
   @override
@@ -27,14 +32,27 @@ class DashboardScaffold extends StatelessWidget {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title:
-            Text(title, style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        title: Row(
+          children: [
+            if (showBrandMark) ...[
+              const GraceBrandMark(),
+              const SizedBox(width: 9),
+            ],
+            Flexible(
+              child: Text(
+                title,
+                style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
         automaticallyImplyLeading: false,
         actions: [
-          const InboxIconButton(),
+          if (showInbox) const InboxIconButton(),
           StreamBuilder<int>(
             stream: userProfile == null
                 ? const Stream<int>.empty()
@@ -46,6 +64,7 @@ class DashboardScaffold extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   IconButton(
+                    tooltip: 'Notifications',
                     icon: const Icon(Icons.notifications_outlined),
                     onPressed: () {
                       Navigator.pushNamed(context, '/notifications');
@@ -79,20 +98,31 @@ class DashboardScaffold extends StatelessWidget {
             },
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 16.0),
-            child: GestureDetector(
-              onTap: () => Navigator.pushNamed(context, '/profile'),
-              child: CircleAvatar(
-                radius: 16,
-                backgroundColor:
-                    theme.colorScheme.primary.withValues(alpha: 0.2),
-                backgroundImage: (userProfile?.photoUrl.isNotEmpty ?? false)
+            padding: const EdgeInsets.only(right: 9),
+            child: IconButton(
+              tooltip: 'Profile',
+              onPressed: () => Navigator.pushNamed(context, '/profile'),
+              icon: CircleAvatar(
+                radius: 15,
+                backgroundColor: theme.colorScheme.secondaryContainer,
+                foregroundColor: theme.colorScheme.onSecondaryContainer,
+                foregroundImage: (userProfile?.photoUrl.isNotEmpty ?? false)
                     ? NetworkImage(userProfile!.photoUrl)
                     : null,
-                child: (userProfile?.photoUrl.isEmpty ?? true)
-                    ? Icon(Icons.person,
-                        size: 20, color: theme.colorScheme.primary)
-                    : null,
+                child: (userProfile?.fullName.trim().isNotEmpty ?? false)
+                    ? Text(
+                        userProfile!.fullName
+                            .trim()
+                            .split(RegExp(r'\s+'))
+                            .take(2)
+                            .map((name) => name.characters.first.toUpperCase())
+                            .join(),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    : const Icon(Icons.person_outline, size: 18),
               ),
             ),
           ),
@@ -100,10 +130,15 @@ class DashboardScaffold extends StatelessWidget {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: children,
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
           ),
         ),
       ),

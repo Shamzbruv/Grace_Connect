@@ -1,55 +1,74 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import '../../theme/app_colors.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+import '../theme/app_colors.dart';
+import '../widgets/grace_brand_mark.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key, this.onComplete});
 
-  // Callback not strictly needed anymore but keeping signature compatible if needed
   final VoidCallback? onComplete;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 150,
-              height: 150,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.2),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = dark ? AppColors.textPrimaryDark : AppColors.primary;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: dark ? AppColors.backgroundDark : AppColors.background,
+        body: SafeArea(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const GraceBrandMark(size: 76),
+                      const SizedBox(height: 18),
+                      Text(
+                        'Grace Connect',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.lora(
+                          color: foreground,
+                          fontSize: 33,
+                          fontWeight: FontWeight.w500,
+                          letterSpacing: -1.2,
+                          height: 1.1,
+                        ),
+                      ),
+                      const SizedBox(height: 17),
+                      Container(
+                        width: 27,
+                        height: 2,
+                        color: AppColors.secondary,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/logo.png',
-                  fit: BoxFit.contain,
                 ),
               ),
-            ).animate().fadeIn(duration: 600.ms).scale(
-                delay: 200.ms, duration: 800.ms, curve: Curves.elasticOut),
-            const SizedBox(height: 24),
-            Text(
-              'GraceConnect',
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: Theme.of(context).colorScheme.primary,
+              Positioned(
+                bottom: 35,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 19,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: foreground,
+                      semanticsLabel: 'Starting Grace Connect',
+                    ),
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            const CircularProgressIndicator(
-              color: AppColors.primary,
-            ).animate().fadeIn(delay: 800.ms, duration: 400.ms),
-          ],
+            ],
+          ),
         ),
       ),
     );

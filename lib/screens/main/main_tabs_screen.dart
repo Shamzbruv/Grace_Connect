@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../access/app_access_context.dart';
 import '../../access/app_feature.dart';
 import '../../models/user_profile.dart';
+import '../../logic/dashboard_resolver.dart';
+import '../../theme/app_theme.dart';
 import '../../providers/user_role_provider.dart';
 import '../../widgets/app_bottom_menu.dart';
 import '../../widgets/main_tab_scope.dart';
@@ -20,7 +22,7 @@ import '../events/events_screen.dart';
 class MainTabsScreen extends StatefulWidget {
   const MainTabsScreen({
     super.key,
-    this.initialIndex = 0,
+    this.initialIndex = 2,
     this.membershipLimited = false,
     this.limitedTitle,
     this.limitedMessage,
@@ -148,6 +150,12 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       access = null;
     }
 
+    final roles = context.watch<UserRoleProvider>().userProfile?.roles ??
+        const <String>[];
+    final showAdminNavigation = _currentIndex == 2 &&
+        (access == null || access.hasActiveChurchSubscription) &&
+        DashboardResolver.resolve(roles) == DashboardType.admin;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -190,17 +198,20 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: AppBottomMenu(
-          selectedIndex: _currentIndex,
-          feedShowsReels: _feedHub.value == PrimaryFeedMode.reelGrace,
-          onDestinationSelected: _setTab,
-          onDestinationLongPressed: (index) {
-            if (index != 0) return;
-            if (_currentIndex != 0) _setTab(0);
-            _feedHub.toggle();
-            HapticService.selection();
-          },
-          access: access,
+        bottomNavigationBar: Theme(
+          data: showAdminNavigation ? AppTheme.darkTheme : Theme.of(context),
+          child: AppBottomMenu(
+            selectedIndex: _currentIndex,
+            feedShowsReels: _feedHub.value == PrimaryFeedMode.reelGrace,
+            onDestinationSelected: _setTab,
+            onDestinationLongPressed: (index) {
+              if (index != 0) return;
+              if (_currentIndex != 0) _setTab(0);
+              _feedHub.toggle();
+              HapticService.selection();
+            },
+            access: access,
+          ),
         ),
       ),
     );
@@ -380,40 +391,153 @@ class _MoreTabScreen extends StatelessWidget {
       ),
     ];
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+    const accountRoutes = {
+      '/inbox',
+      '/notifications',
+      '/saved',
+      '/public_profile',
+      '/settings',
+      '/profile',
+      '/support',
+    };
+    const managementRoutes = {
+      '/schedule_management',
+      '/admin/live_stream',
+      '/analytics',
+      '/role_management',
+    };
+    const firstChurchRoutes = [
+      '/attendance',
+      '/announcements',
+      '/ministries',
+      '/prayers',
+      '/counseling',
+      '/live_streaming',
+      '/grace_rooms',
+      '/donations',
+    ];
+    final churchActions = [
+      for (final route in firstChurchRoutes)
+        ...actions.where((action) => action.route == route),
+      ...actions.where((action) =>
+          !firstChurchRoutes.contains(action.route) &&
+          !accountRoutes.contains(action.route) &&
+          !managementRoutes.contains(action.route)),
+    ];
+    final accountActions =
+        actions.where((action) => accountRoutes.contains(action.route));
+    final managementActions =
+        actions.where((action) => managementRoutes.contains(action.route));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('More'),
+        automaticallyImplyLeading: false,
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.pushNamed(context, '/settings'),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+              children: [
+                if (profile != null) ...[
+                  Card(
+                    margin: EdgeInsets.zero,
+                    color: theme.colorScheme.secondaryContainer,
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        foregroundImage: profile.photoUrl.isNotEmpty
+                            ? NetworkImage(profile.photoUrl)
+                            : null,
+                        backgroundColor: theme.colorScheme.onSecondaryContainer,
+                        foregroundColor: theme.colorScheme.secondaryContainer,
+                        child: const Icon(Icons.person_outline),
+                      ),
+                      title: Text(
+                        profile.fullName.trim().isEmpty
+                            ? 'My profile'
+                            : profile.fullName,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      trailing: Icon(Icons.chevron_right,
+                          color: theme.colorScheme.onSecondaryContainer),
+                      onTap: () => Navigator.pushNamed(context, '/profile'),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                _buildSection(context, 'Church life', churchActions),
+                if (managementActions.isNotEmpty)
+                  _buildSection(
+                      context, 'Church management', managementActions),
+                _buildSection(context, 'Account', accountActions),
+                ListTile(
+                  leading: Icon(Icons.logout, color: theme.colorScheme.error),
+                  title: Text(
+                    'Sign out',
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  onTap: () async {
+                    await Supabase.instance.client.auth.signOut();
+                    if (!context.mounted) return;
+                    Navigator.of(context)
+                        .pushNamedAndRemoveUntil('/login', (route) => false);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSection(
+    BuildContext context,
+    String title,
+    Iterable<_MoreAction> actions,
+  ) {
+    final items = actions.toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'More',
-            style: theme.textTheme.headlineSmall
-                ?.copyWith(fontWeight: FontWeight.w800),
+            title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
           ),
-          const SizedBox(height: 16),
-          for (final action in actions) ...[
-            _MoreActionTile(
-              action: action,
-              locked: access != null && !access!.canUse(action.feature),
-              lockedMessage: access?.unavailableMessageFor(action.feature),
+          const SizedBox(height: 7),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (var index = 0; index < items.length; index++) ...[
+                  if (index > 0)
+                    const Divider(height: 1, indent: 12, endIndent: 12),
+                  _MoreActionTile(
+                    action: items[index],
+                    locked:
+                        access != null && !access!.canUse(items[index].feature),
+                    lockedMessage:
+                        access?.unavailableMessageFor(items[index].feature),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 8),
-          ],
-          const SizedBox(height: 20),
-          ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text(
-              'Sign Out',
-              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            onTap: () async {
-              await Supabase.instance.client.auth.signOut();
-              if (!context.mounted) return;
-              Navigator.of(context)
-                  .pushNamedAndRemoveUntil('/login', (route) => false);
-            },
           ),
         ],
       ),
@@ -478,49 +602,33 @@ class _MoreActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final disabled = locked;
-    final isGraceRooms = action.route == '/grace_rooms';
-    final foreground = disabled
-        ? theme.colorScheme.onSurface.withValues(alpha: 0.38)
-        : isGraceRooms
-            ? theme.colorScheme.secondary
-            : theme.colorScheme.primary;
+    final colors = theme.colorScheme;
+    final foreground =
+        disabled ? colors.onSurfaceVariant : colors.onSecondaryContainer;
 
     return ListTile(
-      leading: isGraceRooms
-          ? Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: disabled
-                    ? theme.colorScheme.surfaceContainerHighest
-                    : foreground.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: disabled
-                      ? theme.dividerColor.withValues(alpha: 0.12)
-                      : foreground.withValues(alpha: 0.32),
-                ),
-              ),
-              child: Icon(action.icon, color: foreground),
-            )
-          : Icon(action.icon, color: foreground),
+      leading: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: disabled
+              ? colors.surfaceContainerHighest
+              : colors.secondaryContainer,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Icon(action.icon, size: 19, color: foreground),
+      ),
       title: Text(
         action.label,
-        style: theme.textTheme.titleMedium?.copyWith(
+        style: theme.textTheme.titleSmall?.copyWith(
           color: disabled ? foreground : null,
-          fontWeight: isGraceRooms ? FontWeight.w900 : FontWeight.w700,
+          fontWeight: FontWeight.w700,
         ),
       ),
       trailing: Icon(
         disabled ? Icons.lock_outline : Icons.chevron_right,
         color: theme.colorScheme.onSurfaceVariant,
       ),
-      tileColor: theme.cardTheme.color,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.12)),
-      ),
-      enabled: true,
       onTap: disabled
           ? () {
               ScaffoldMessenger.of(context).showSnackBar(

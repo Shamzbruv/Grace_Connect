@@ -99,7 +99,7 @@ flutter_launcher_icons:
     image_path: "assets/app_icon.png"
 
 flutter_native_splash:
-  color: "#FFFFFF"
+  color: "#FAF9F6"
   image: assets/logo.png
   color_dark: "#10141C"
   image_dark: assets/logo.png

@@ -16,6 +16,8 @@ import '../../theme/app_colors.dart';
 import '../../widgets/message_request_composer.dart';
 import '../../widgets/share/share_card_customizer_sheet.dart';
 import '../messages/message_thread_screen.dart';
+import '../../widgets/app_bottom_menu.dart';
+import 'bible_search_delegate.dart';
 
 class BibleReaderScreen extends StatefulWidget {
   final BibleBook book;
@@ -175,44 +177,67 @@ class _BibleReaderScreenState extends State<BibleReaderScreen>
     super.dispose();
   }
 
+  void _openChapter(int chapter) {
+    if (chapter == widget.chapter) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BibleReaderScreen(book: widget.book, chapter: chapter),
+      ),
+    );
+  }
+
+  Future<void> _chooseChapter() async {
+    final chapter = await showModalBottomSheet<int>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+        child: GridView.builder(
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: 66,
+            mainAxisSpacing: 5,
+            crossAxisSpacing: 5,
+          ),
+          itemCount: widget.book.chapters,
+          itemBuilder: (context, index) => OutlinedButton(
+            style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+            onPressed: () => Navigator.pop(context, index + 1),
+            child: Text('${index + 1}'),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || chapter == null) return;
+    _openChapter(chapter);
+  }
+
+  Future<void> _openReadingSettings() async {
+    await Navigator.pushNamed(context, '/settings/bible');
+    if (mounted) await _loadReaderSettings();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
+      backgroundColor:
+          theme.brightness == Brightness.light ? AppColors.readerPaper : null,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${widget.book.name} ${widget.chapter}',
-              style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
-            ),
-            Text(
-              BibleService.translationName(_translation),
-              style: GoogleFonts.poppins(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        title: const Text('Bible'),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Bible version',
-            icon: const Icon(Icons.translate_outlined),
-            initialValue: _translation,
-            onSelected: _setTranslation,
-            itemBuilder: (context) => [
-              for (final entry in BibleService.translations.entries)
-                PopupMenuItem(
-                  value: entry.key,
-                  child: Text(entry.value),
-                ),
-            ],
+          IconButton(
+            tooltip: 'Search Bible',
+            onPressed: () =>
+                showSearch(context: context, delegate: BibleSearchDelegate()),
+            icon: const Icon(Icons.search),
           ),
         ],
       ),
+      bottomNavigationBar: const AppBottomMenu(selectedIndex: 3),
       body: FutureBuilder<Map<String, dynamic>>(
         future: _chapterFuture,
         builder: (context, snapshot) {
@@ -287,14 +312,73 @@ class _BibleReaderScreenState extends State<BibleReaderScreen>
               Expanded(
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
-                    16,
-                    16,
-                    16,
+                    18,
+                    7,
+                    18,
                     _selectedVerses.isNotEmpty ? 8 : 24,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Wrap(
+                        spacing: 7,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _chooseChapter,
+                            icon: const Icon(Icons.expand_more, size: 17),
+                            iconAlignment: IconAlignment.end,
+                            label:
+                                Text('${widget.book.name} ${widget.chapter}'),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Bible version',
+                            initialValue: _translation,
+                            onSelected: _setTranslation,
+                            itemBuilder: (context) => [
+                              for (final entry
+                                  in BibleService.translations.entries)
+                                PopupMenuItem(
+                                    value: entry.key, child: Text(entry.value)),
+                            ],
+                            child: Chip(
+                              label: Text(_translation.toUpperCase()),
+                              backgroundColor: colors.secondaryContainer,
+                              labelStyle:
+                                  TextStyle(color: colors.onSecondaryContainer),
+                              side: BorderSide.none,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _openReadingSettings,
+                            child: const Text('Aa',
+                                semanticsLabel: 'Reading settings'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 17),
+                      Text(
+                        translationName.toUpperCase(),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.secondary,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        reference.toString(),
+                        style: GoogleFonts.lora(
+                          color: colors.onSurface,
+                          fontSize: 38,
+                          height: 1.08,
+                          letterSpacing: -1.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 13),
+                      Container(width: 28, height: 2, color: colors.secondary),
+                      const SizedBox(height: 14),
                       ListView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
@@ -374,30 +458,18 @@ class _BibleReaderScreenState extends State<BibleReaderScreen>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     if (_showVerseNumbers) ...[
-                                      Container(
-                                        width: 30,
-                                        height: 30,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.secondary
-                                              .withValues(alpha: 0.16),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                          border: Border.all(
-                                            color: AppColors.secondary
-                                                .withValues(alpha: 0.6),
-                                          ),
-                                        ),
+                                      SizedBox(
+                                        width: 23,
                                         child: Text(
                                           verseNumber,
-                                          style: GoogleFonts.poppins(
-                                            fontWeight: FontWeight.w800,
-                                            color: AppColors.goldHighlight,
-                                            fontSize: 13,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                            color: colors.secondary,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 12),
+                                      const SizedBox(width: 7),
                                     ],
                                     Expanded(
                                       child: Text(
@@ -416,52 +488,36 @@ class _BibleReaderScreenState extends State<BibleReaderScreen>
                           );
                         },
                       ),
-                      const SizedBox(height: 18),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          if (widget.chapter > 1)
-                            TextButton.icon(
-                              icon: const Icon(Icons.arrow_back),
-                              label: const Text("Prev Chapter"),
-                              onPressed: () {
-                                Navigator.pushReplacement(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => BibleReaderScreen(
-                                      book: widget.book,
-                                      chapter: widget.chapter - 1,
-                                    ),
-                                  ),
-                                );
-                              },
-                            )
-                          else
-                            const SizedBox(),
-                          if (widget.chapter < widget.book.chapters)
-                            TextButton.icon(
-                              icon: const Icon(Icons.arrow_forward),
-                              label: const Text("Next Chapter"),
-                              onPressed: () {
-                                Navigator.pushReplacement(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => BibleReaderScreen(
-                                      book: widget.book,
-                                      chapter: widget.chapter + 1,
-                                    ),
-                                  ),
-                                );
-                              },
-                            )
-                          else
-                            const SizedBox(),
-                        ],
-                      ),
                     ],
                   ),
                 ),
               ),
+              if (_selectedVerses.isEmpty) ...[
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (widget.chapter > 1)
+                        TextButton.icon(
+                          onPressed: () => _openChapter(widget.chapter - 1),
+                          icon: const Icon(Icons.arrow_back, size: 17),
+                          label: Text('Chapter ${widget.chapter - 1}'),
+                        )
+                      else
+                        const SizedBox(),
+                      if (widget.chapter < widget.book.chapters)
+                        TextButton.icon(
+                          onPressed: () => _openChapter(widget.chapter + 1),
+                          icon: const Icon(Icons.arrow_forward, size: 17),
+                          iconAlignment: IconAlignment.end,
+                          label: Text('Chapter ${widget.chapter + 1}'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
               if (_selectedVerses.isNotEmpty)
                 SafeArea(
                   top: false,

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:grace_connect/widgets/ui/app_skeleton_list_item.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -22,6 +23,7 @@ import '../../services/notification_service.dart';
 import '../../models/event_model.dart';
 import '../../models/ministry.dart';
 import '../../utils/event_link.dart';
+import '../../theme/app_theme.dart';
 
 class EventsScreen extends StatefulWidget {
   const EventsScreen({
@@ -63,6 +65,14 @@ class _EventsScreenState extends State<EventsScreen> {
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
   bool _showSharedEvents = false;
+  DateTime? _selectedEventDate;
+  DateTime _visibleWeek = _weekOf(DateTime.now());
+  (bool, String?)? _eventsSource;
+  Stream<List<EventModel>>? _eventsStream;
+
+  static DateTime _weekOf(DateTime date) =>
+      DateTime(date.year, date.month, date.day - date.weekday + 1);
+
   bool _eventVisibleToAllChurches = false;
   int _eventDurationMinutes = 60;
   String? _eventCreationRequestId;
@@ -454,6 +464,10 @@ class _EventsScreenState extends State<EventsScreen> {
       _eventCreationRequestId = null;
 
       if (mounted) {
+        setState(() {
+          _eventsSource = null;
+          _selectedEventDate = null;
+        });
         Navigator.pop(context);
         AppFeedback.show(
           context,
@@ -744,6 +758,7 @@ class _EventsScreenState extends State<EventsScreen> {
     try {
       await _eventService.deleteEvent(event.id);
       if (!mounted) return;
+      setState(() => _eventsSource = null);
       AppFeedback.show(
         context,
         'Event deleted.',
@@ -873,15 +888,17 @@ class _EventsScreenState extends State<EventsScreen> {
     final showDiscoverEvents = !hasChurch || _showSharedEvents;
     final canAddEvent =
         hasChurch && (roleProvider.canManageEvents || _canAddMinistryEvent);
-    final eventsStream = showDiscoverEvents
-        ? _eventService.getPublicEvents()
-        : _eventService.getEvents(
-            _churchId!,
-            includeSharedEvents: false,
-          );
+    final source = (showDiscoverEvents, _churchId);
+    if (_eventsSource != source) {
+      _eventsSource = source;
+      _eventsStream = showDiscoverEvents
+          ? _eventService.getPublicEvents()
+          : _eventService.getEvents(_churchId!, includeSharedEvents: false);
+    }
 
     return AppScaffold(
       title: 'Events',
+      impliesLeading: false,
       showBottomMenu: widget.showBottomMenu,
       floatingActionButton: canAddEvent
           ? FloatingActionButton(
@@ -899,12 +916,16 @@ class _EventsScreenState extends State<EventsScreen> {
                   showSharedEvents: showDiscoverEvents,
                   hasChurch: hasChurch,
                   onChanged: (value) {
-                    setState(() => _showSharedEvents = value);
+                    setState(() {
+                      _showSharedEvents = value;
+                      _selectedEventDate = null;
+                    });
                   },
                 ),
                 Expanded(
                   child: StreamBuilder<List<EventModel>>(
-                    stream: eventsStream,
+                    key: ValueKey(source),
+                    stream: _eventsStream,
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
                         return ListView.builder(
@@ -924,22 +945,90 @@ class _EventsScreenState extends State<EventsScreen> {
                       _queueChurchNameLoads(events);
                       _queueCalendarRefresh(events);
 
-                      if (events.isEmpty) {
-                        return Center(
-                          child: Text(
-                            showDiscoverEvents
-                                ? 'No public upcoming events.'
-                                : 'No upcoming events.',
-                            style: TextStyle(color: Colors.grey[600]),
-                          ),
-                        );
-                      }
+                      final filteredEvents = _selectedEventDate == null
+                          ? events
+                          : events
+                              .where((event) => DateUtils.isSameDay(
+                                  event.date.toLocal(), _selectedEventDate))
+                              .toList();
 
                       return ListView.builder(
-                        padding: const EdgeInsets.all(16.0),
-                        itemCount: events.length,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
+                        itemCount: filteredEvents.isEmpty
+                            ? 2
+                            : filteredEvents.length + 1,
                         itemBuilder: (context, index) {
-                          final event = events[index];
+                          if (index == 0) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _EventWeekStrip(
+                                  start: _visibleWeek,
+                                  selectedDay: _selectedEventDate,
+                                  events: events,
+                                  onWeekChanged: (step) => setState(() {
+                                    _visibleWeek = DateTime(
+                                      _visibleWeek.year,
+                                      _visibleWeek.month,
+                                      _visibleWeek.day + step * 7,
+                                    );
+                                    _selectedEventDate = null;
+                                  }),
+                                  onDaySelected: (day) => setState(() {
+                                    _selectedEventDate = DateUtils.isSameDay(
+                                            day, _selectedEventDate)
+                                        ? null
+                                        : day;
+                                  }),
+                                ),
+                                Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
+                                      child: Text(
+                                        _selectedEventDate == null
+                                            ? 'Upcoming'
+                                            : DateFormat.MMMEd()
+                                                .format(_selectedEventDate!),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ),
+                                    if (_selectedEventDate != null)
+                                      TextButton(
+                                        onPressed: () => setState(
+                                            () => _selectedEventDate = null),
+                                        child: const Text('All upcoming'),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            );
+                          }
+                          if (filteredEvents.isEmpty) {
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 20),
+                              child: Text(
+                                _selectedEventDate != null
+                                    ? 'No upcoming events on this day.'
+                                    : showDiscoverEvents
+                                        ? 'No public upcoming events.'
+                                        : 'No upcoming events.',
+                                style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant),
+                              ),
+                            );
+                          }
+                          final event = filteredEvents[index - 1];
                           final isRsvped = _currentUser != null &&
                               event.attendees.contains(_currentUser!.id);
                           final canViewRsvps =
@@ -949,6 +1038,7 @@ class _EventsScreenState extends State<EventsScreen> {
 
                           return _EventCard(
                             event: event,
+                            featured: index == 1,
                             viewerChurchId: _churchId ?? '',
                             churchName: _churchNamesById[event.churchId],
                             isRsvped: isRsvped,
@@ -1159,6 +1249,131 @@ class _EventScopeSelector extends StatelessWidget {
   }
 }
 
+class _EventWeekStrip extends StatelessWidget {
+  const _EventWeekStrip({
+    required this.start,
+    required this.selectedDay,
+    required this.events,
+    required this.onWeekChanged,
+    required this.onDaySelected,
+  });
+
+  final DateTime start;
+  final DateTime? selectedDay;
+  final List<EventModel> events;
+  final ValueChanged<int> onWeekChanged;
+  final ValueChanged<DateTime> onDaySelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final today = DateTime.now();
+    final eventDays =
+        events.map((event) => DateUtils.dateOnly(event.date.toLocal())).toSet();
+    final days = List.generate(
+        7, (index) => DateTime(start.year, start.month, start.day + index));
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 3, 8, 9),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 5),
+                    child: Text(
+                      DateFormat.yMMMM().format(start),
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => onWeekChanged(-1),
+                  tooltip: 'Previous week',
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                IconButton(
+                  onPressed: () => onWeekChanged(1),
+                  tooltip: 'Next week',
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                for (final day in days)
+                  Expanded(
+                    child: Tooltip(
+                      message: DateFormat.yMMMMEEEEd().format(day),
+                      child: Semantics(
+                        selected: DateUtils.isSameDay(day, selectedDay),
+                        child: InkWell(
+                          onTap: () => onDaySelected(day),
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Column(
+                              children: [
+                                Text(
+                                    DateFormat.E().format(day).characters.first,
+                                    style: theme.textTheme.labelSmall),
+                                const SizedBox(height: 3),
+                                Container(
+                                  alignment: Alignment.center,
+                                  constraints:
+                                      const BoxConstraints(minHeight: 30),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: DateUtils.isSameDay(day, selectedDay)
+                                        ? colors.primary
+                                        : DateUtils.isSameDay(day, today)
+                                            ? colors.secondaryContainer
+                                            : null,
+                                  ),
+                                  child: Text(
+                                    day.day.toString(),
+                                    style:
+                                        theme.textTheme.labelMedium?.copyWith(
+                                      color:
+                                          DateUtils.isSameDay(day, selectedDay)
+                                              ? colors.onPrimary
+                                              : colors.onSurface,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Container(
+                                  width: 4,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: eventDays.contains(day)
+                                        ? colors.secondary
+                                        : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EventAudienceTile extends StatelessWidget {
   const _EventAudienceTile({
     required this.visibleToAllChurches,
@@ -1248,6 +1463,7 @@ enum _EventAction { edit, delete }
 class _EventCard extends StatelessWidget {
   const _EventCard({
     required this.event,
+    this.featured = false,
     required this.viewerChurchId,
     this.churchName,
     required this.isRsvped,
@@ -1264,6 +1480,7 @@ class _EventCard extends StatelessWidget {
   });
 
   final EventModel event;
+  final bool featured;
   final String viewerChurchId;
   final String? churchName;
   final bool isRsvped;
@@ -1280,6 +1497,14 @@ class _EventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!featured) return _buildCard(context);
+    return Theme(
+      data: AppTheme.darkTheme,
+      child: Builder(builder: _buildCard),
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
     final theme = Theme.of(context);
     final date = DateFormat('EEEE, MMMM d, yyyy').format(event.date.toLocal());
     final isOtherChurch = event.churchId.trim().isNotEmpty &&
@@ -1302,6 +1527,23 @@ class _EventCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Container(
+                width: 47,
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  '${DateFormat.MMM().format(event.date.toLocal()).toUpperCase()}\n${event.date.toLocal().day}',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSecondaryContainer,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Wrap(
                   spacing: 8,
@@ -1370,9 +1612,11 @@ class _EventCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             event.title,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            style: featured
+                ? GoogleFonts.lora(
+                    fontSize: 26, color: theme.colorScheme.onSurface)
+                : theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(event.description),
@@ -1404,16 +1648,21 @@ class _EventCard extends StatelessWidget {
             children: [
               Expanded(
                 child: AppButton(
-                  text: isRsvped ? 'Cancel RSVP' : 'RSVP Now',
+                  text: isRsvped ? 'Cancel RSVP' : 'RSVP',
                   isSecondary: isRsvped,
                   isLoading: isRsvpBusy,
                   isFullWidth: true,
                   onPressed: isRsvpBusy ? null : onRsvp,
-                  backgroundColor:
-                      isRsvped ? Colors.transparent : theme.colorScheme.primary,
+                  backgroundColor: isRsvped
+                      ? Colors.transparent
+                      : featured
+                          ? theme.colorScheme.secondary
+                          : theme.colorScheme.primary,
                   textColor: isRsvped
                       ? theme.colorScheme.primary
-                      : theme.colorScheme.onPrimary,
+                      : featured
+                          ? theme.colorScheme.onSecondary
+                          : theme.colorScheme.onPrimary,
                 ),
               ),
               if (isRsvped && onCalendar != null) ...[
@@ -1423,8 +1672,10 @@ class _EventCard extends StatelessWidget {
                   // IconButton as its foreground, which in light mode painted a
                   // near-black icon on the near-black primary background.
                   style: IconButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                    foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                    backgroundColor:
+                        Theme.of(context).colorScheme.secondaryContainer,
+                    foregroundColor:
+                        Theme.of(context).colorScheme.onSecondaryContainer,
                   ),
                   tooltip: 'Add or update device calendar',
                   onPressed: isCalendarBusy ? null : onCalendar,
@@ -1444,8 +1695,10 @@ class _EventCard extends StatelessWidget {
                   // IconButton as its foreground, which in light mode painted a
                   // near-black icon on the near-black primary background.
                   style: IconButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-                    foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                    backgroundColor:
+                        Theme.of(context).colorScheme.secondaryContainer,
+                    foregroundColor:
+                        Theme.of(context).colorScheme.onSecondaryContainer,
                   ),
                   tooltip: 'View RSVPs',
                   onPressed: onViewRsvps,

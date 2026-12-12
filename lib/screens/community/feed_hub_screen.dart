@@ -35,6 +35,8 @@ class FeedHubController extends ValueNotifier<PrimaryFeedMode> {
       ? PrimaryFeedMode.reelGrace
       : PrimaryFeedMode.community;
 
+  void showReels() => value = PrimaryFeedMode.reelGrace;
+
   void showCommunity() => value = PrimaryFeedMode.community;
 }
 
@@ -71,9 +73,12 @@ class _FeedHubScreenState extends State<FeedHubScreen> {
         CommunityFeedScreen(
           showBottomMenu: false,
           showFindChurchAction: widget.showFindChurchAction,
+          onShowReels: _controller.showReels,
         ),
         ReelGraceScreen(
-            isActive: widget.isActive && mode == PrimaryFeedMode.reelGrace),
+          isActive: widget.isActive && mode == PrimaryFeedMode.reelGrace,
+          onShowCommunity: _controller.showCommunity,
+        ),
       ],
     );
   }
