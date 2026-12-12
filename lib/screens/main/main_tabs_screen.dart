@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../providers/user_role_provider.dart';
 import '../../widgets/app_bottom_menu.dart';
 import '../../widgets/main_tab_scope.dart';
+import '../../widgets/menu_motion.dart';
 import '../bible/bible_home_screen.dart';
 import '../../models/reel.dart';
 import '../../services/haptic_service.dart';
@@ -39,7 +40,8 @@ class MainTabsScreen extends StatefulWidget {
   State<MainTabsScreen> createState() => _MainTabsScreenState();
 }
 
-class _MainTabsScreenState extends State<MainTabsScreen> {
+class _MainTabsScreenState extends State<MainTabsScreen>
+    with SingleTickerProviderStateMixin {
   static const List<AppFeature> _primaryFeatures = [
     AppFeature.communityRead,
     AppFeature.publicEvents,
@@ -49,6 +51,13 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
   ];
 
   late final PageController _pageController;
+  late final AnimationController _menuArrival = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 310),
+    value: 1,
+  );
+  int? _arrivalIndex;
+  double _arrivalDirection = 0;
   late int _currentIndex;
   final FeedHubController _feedHub = FeedHubController();
 
@@ -70,6 +79,7 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
     _feedHub.removeListener(_onFeedModeChanged);
     _feedHub.dispose();
     _pageController.dispose();
+    _menuArrival.dispose();
     super.dispose();
   }
 
@@ -113,17 +123,50 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
       return;
     }
 
-    // Leaving the Feed tab returns it to the Community Feed, so coming back
-    // from another tab never lands unexpectedly inside Reel Grace.
-    if (_currentIndex == 0 && index != 0) _feedHub.showCommunity();
-    setState(() => _currentIndex = index);
+    final startingPage = _pageController.hasClients &&
+            _pageController.position.hasViewportDimension
+        ? _pageController.page ?? _currentIndex.toDouble()
+        : _currentIndex.toDouble();
+    final distance = index - startingPage;
+
+    _menuArrival.value = 1;
+    _selectTab(index);
     HapticService.selection();
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOutCubic,
-    );
+
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pageController.jumpToPage(index);
+    } else if (distance.abs() <= 1) {
+      _pageController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      // Direct jumps keep unrelated intermediate tabs out of the animation.
+      _arrivalIndex = index;
+      _arrivalDirection = distance.sign;
+      _menuArrival.forward(from: 0);
+      _pageController.jumpToPage(index);
+    }
   }
+
+  void _selectTab(int index) {
+    if (index == _currentIndex) return;
+    final leftFeed = _currentIndex == 0;
+    setState(() => _currentIndex = index);
+    if (leftFeed) _feedHub.showCommunity();
+    _trackTab();
+  }
+
+  Widget _withMenuMotion(int index, Widget child) => MenuPageMotion(
+        key: ValueKey(index),
+        controller: _pageController,
+        index: index,
+        arrival: _menuArrival,
+        arrivalIndex: _arrivalIndex,
+        arrivalDirection: _arrivalDirection,
+        child: child,
+      );
 
   AppAccessContext? _readAccess() {
     try {
@@ -175,26 +218,32 @@ class _MainTabsScreenState extends State<MainTabsScreen> {
                 _showUnavailableNotice(currentAccess, feature);
                 return;
               }
-              setState(() => _currentIndex = index);
-              _trackTab();
+              _selectTab(index);
             },
             children: [
-              FeedHubScreen(
-                controller: _feedHub,
-                isActive: _currentIndex == 0,
-                showFindChurchAction: widget.showFindChurchAction,
+              _withMenuMotion(
+                0,
+                FeedHubScreen(
+                  controller: _feedHub,
+                  isActive: _currentIndex == 0,
+                  showFindChurchAction: widget.showFindChurchAction,
+                ),
               ),
-              const EventsScreen(showBottomMenu: false),
-              access == null || access.hasActiveChurchSubscription
-                  ? const DashboardScreen()
-                  : UnconnectedDashboard(access: access),
-              BibleHomeScreen(
-                showBottomNavigation: false,
-                allowDailyQuiz: true,
+              _withMenuMotion(1, const EventsScreen(showBottomMenu: false)),
+              _withMenuMotion(
+                2,
+                access == null || access.hasActiveChurchSubscription
+                    ? const DashboardScreen()
+                    : UnconnectedDashboard(access: access),
               ),
-              _MoreTabScreen(
-                access: access,
+              _withMenuMotion(
+                3,
+                const BibleHomeScreen(
+                  showBottomNavigation: false,
+                  allowDailyQuiz: true,
+                ),
               ),
+              _withMenuMotion(4, _MoreTabScreen(access: access)),
             ],
           ),
         ),
