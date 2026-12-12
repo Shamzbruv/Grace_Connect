@@ -8,9 +8,11 @@ import '../../models/church_subscription_management.dart';
 import '../../providers/user_role_provider.dart';
 import '../../services/analytics_service.dart';
 import '../../services/church_subscription_service.dart';
+import '../../services/google_play_church_billing.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_bottom_menu.dart';
 import '../../widgets/ui/app_scaffold.dart';
+import 'google_play_subscription_panel.dart';
 
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key});
@@ -28,14 +30,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
   /// Opens a page on the Grace Connect website.
   ///
-  /// Paying and cancelling both live on the website rather than in the app.
+  /// Browser subscriptions use the website account and checkout.
   /// An external browser is used deliberately: the church leader signs in
   /// there with the same credentials, and a payment page inside an embedded
   /// webview is both harder to trust and harder for a password manager to
   /// fill.
   Future<void> _openSubscriptionWebsite(String path) async {
     // External checkout programs need storefront eligibility and integration.
-    // Keep the globally distributed mobile build to existing-account support.
+    // Play-distributed Android builds use their native checkout.
     if (!kIsWeb) return;
     if (path.startsWith('subscribe')) {
       Analytics.subscriptionCheckoutOpened();
@@ -360,14 +362,13 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     snapshot.data!,
                     requestType: 'billing_support',
                   ),
-                  // Cancelling and subscribing both happen on the website,
-                  // where the church leader signs in with these same
-                  // credentials and the payment provider is reachable.
                   onSubscribe: () => _openSubscriptionWebsite('subscribe.html'),
                   onManageOnline: () => kIsWeb
                       ? _openSubscriptionWebsite('manage-subscription.html')
-                      : _openRequestSheet(snapshot.data!,
-                          requestType: 'cancellation'),
+                      : _openRequestSheet(
+                          snapshot.data!,
+                          requestType: 'cancellation',
+                        ),
                 );
               },
             ),
@@ -418,6 +419,8 @@ class _SubscriptionBody extends StatelessWidget {
     final tier = management.calculatedTier;
     final subscription = management.subscription;
     final openRequest = management.openRequest;
+    final playAndroid = GooglePlayChurchBilling.supported;
+    final fromPlay = subscription?.source == 'google_play';
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -425,8 +428,10 @@ class _SubscriptionBody extends StatelessWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
         children: [
-          const _NonTransactionalNotice(),
-          const SizedBox(height: 14),
+          if (!playAndroid && !kIsWeb) ...[
+            const _NonTransactionalNotice(),
+            const SizedBox(height: 14),
+          ],
           _HeroCard(
             churchName: management.churchName,
             tier: tier,
@@ -454,16 +459,20 @@ class _SubscriptionBody extends StatelessWidget {
                     icon: Icons.account_balance_wallet_outlined,
                     accent: AppColors.secondary,
                     label: 'Monthly plan',
-                    value: subscription?.monthlyUsd != null
+                    value: fromPlay
+                        ? 'Google Play'
+                        : subscription?.monthlyUsd != null
                         ? 'US\$${subscription!.monthlyUsd}'
                         : tier.customQuote
-                            ? 'Custom'
-                            : 'US\$${tier.monthlyUsd}',
-                    detail: subscription?.monthlyJmd != null
+                        ? 'Custom'
+                        : 'US\$${tier.monthlyUsd}',
+                    detail: fromPlay
+                        ? 'Billed by Google Play'
+                        : subscription?.monthlyJmd != null
                         ? '(${ChurchSubscriptionTier.formatJmd(subscription!.monthlyJmd!)}) approx.'
                         : tier.customQuote
-                            ? 'No recorded amount'
-                            : '(${ChurchSubscriptionTier.formatJmd(tier.monthlyJmd!)}) approx.',
+                        ? 'No recorded amount'
+                        : '(${ChurchSubscriptionTier.formatJmd(tier.monthlyJmd!)}) approx.',
                   ),
                   _MetricTile(
                     width: tileWidth,
@@ -492,43 +501,55 @@ class _SubscriptionBody extends StatelessWidget {
             },
           ),
           const SizedBox(height: 16),
-          const _HonestBillingNotice(),
-          const SizedBox(height: 12),
+          if (!playAndroid && !fromPlay) ...[
+            const _HonestBillingNotice(),
+            const SizedBox(height: 12),
+          ],
+          if (playAndroid)
+            GooglePlaySubscriptionPanel(
+              key: ValueKey(management.churchId),
+              management: management,
+              onRefresh: onRefresh,
+            ),
           _BillingDisclosure(management: management),
           const SizedBox(height: 20),
           _IncludedServices(terms: management.billingTerms),
           const SizedBox(height: 20),
-          _SectionTitle(
-            title: 'Transparent monthly pricing',
-            subtitle:
-                'USD sets the billing tier; JMD amounts in brackets are approximate reference values.',
-          ),
-          const SizedBox(height: 10),
-          _SoftPanel(
-            child: Column(
-              children: [
-                for (var index = 0;
-                    index < ChurchSubscriptionTier.all.length;
-                    index++) ...[
-                  _TierRow(
-                    tier: ChurchSubscriptionTier.all[index],
-                    selected:
-                        ChurchSubscriptionTier.all[index].code == tier.code,
-                  ),
-                  if (index < ChurchSubscriptionTier.all.length - 1)
-                    const Divider(height: 1),
-                ],
-              ],
+          if (!playAndroid && !fromPlay) ...[
+            _SectionTitle(
+              title: 'Transparent monthly pricing',
+              subtitle:
+                  'USD sets the billing tier; JMD amounts in brackets are approximate reference values.',
             ),
-          ),
-          const SizedBox(height: 20),
-          if (subscription == null)
-            _SubscribeOnWebPanel(onSubscribe: onSubscribe)
-          else ...[
+            const SizedBox(height: 10),
+            _SoftPanel(
+              child: Column(
+                children: [
+                  for (
+                    var index = 0;
+                    index < ChurchSubscriptionTier.all.length;
+                    index++
+                  ) ...[
+                    _TierRow(
+                      tier: ChurchSubscriptionTier.all[index],
+                      selected:
+                          ChurchSubscriptionTier.all[index].code == tier.code,
+                    ),
+                    if (index < ChurchSubscriptionTier.all.length - 1)
+                      const Divider(height: 1),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (subscription == null && !playAndroid)
+            _SubscribeOnWebPanel(onSubscribe: onSubscribe),
+          if (subscription != null) ...[
             const _SectionTitle(
               title: 'Existing-plan account management',
               subtitle:
-                  'Contact billing support, or manage and cancel this plan on the Grace Connect website.',
+                  'Contact billing support about your church subscription.',
             ),
             const SizedBox(height: 10),
             Row(
@@ -546,7 +567,8 @@ class _SubscriptionBody extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (subscription.status != 'cancelled' &&
+                if (!fromPlay &&
+                    subscription.status != 'cancelled' &&
                     subscription.status != 'inactive') ...[
                   const SizedBox(width: 10),
                   Expanded(
@@ -554,15 +576,15 @@ class _SubscriptionBody extends StatelessWidget {
                       onPressed: onManageOnline,
                       icon: const Icon(Icons.open_in_new_rounded),
                       label: const Text(
-                          kIsWeb ? 'Manage / cancel' : 'Request cancellation'),
+                        kIsWeb ? 'Manage / cancel' : 'Request cancellation',
+                      ),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(50),
                         foregroundColor: Theme.of(context).colorScheme.error,
                         side: BorderSide(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .error
-                              .withValues(alpha: 0.45),
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.error.withValues(alpha: 0.45),
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
@@ -700,7 +722,9 @@ class _HeroCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${tier.label} · ${tier.priceLabel}/month',
+            GooglePlayChurchBilling.supported
+                ? tier.label
+                : '${tier.label} · ${tier.priceLabel}/month',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.82),
               fontWeight: FontWeight.w600,
@@ -708,11 +732,7 @@ class _HeroCard extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            !kIsWeb
-                ? 'Review your church plan, access dates, and billing support. Purchasing is unavailable in this app.'
-                : active
-                    ? 'View the recorded monthly terms and manage this existing church plan. No purchase or payment happens in this Android app.'
-                    : 'Subscriptions are purchased on the Grace Connect website, not inside this app. Pricing below shows what your church would pay.',
+            'Review your church plan, access dates, and billing support.',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.86),
               height: 1.4,
@@ -1090,15 +1110,18 @@ class _BillingDisclosure extends StatelessWidget {
     final subscription = management.subscription;
     final accessThrough = subscription?.currentPeriodEnd;
     final cancellationDate = subscription?.cancellationEffectiveAt;
-    final monthlyPrice = subscription == null
+    final fromPlay = subscription?.source == 'google_play';
+    final monthlyPrice = fromPlay
+        ? 'Monthly through Google Play'
+        : subscription == null
         ? tier.customQuote
-            ? 'Monthly · no amount recorded (reference tier)'
-            : '${tier.priceLabel} every month (reference tier)'
+              ? 'Monthly · no amount recorded (reference tier)'
+              : '${tier.priceLabel} every month (reference tier)'
         : subscription.monthlyUsd == null
-            ? 'Monthly · amount not recorded'
-            : 'US\$${subscription.monthlyUsd}'
-                '${subscription.monthlyJmd == null ? '' : ' (${ChurchSubscriptionTier.formatJmd(subscription.monthlyJmd!)}) approx.'}'
-                ' every month';
+        ? 'Monthly · amount not recorded'
+        : 'US\$${subscription.monthlyUsd}'
+              '${subscription.monthlyJmd == null ? '' : ' (${ChurchSubscriptionTier.formatJmd(subscription.monthlyJmd!)}) approx.'}'
+              ' every month';
     return _SoftPanel(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1115,13 +1138,12 @@ class _BillingDisclosure extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
+          _DisclosureRow(label: 'Billing cycle', value: monthlyPrice),
           _DisclosureRow(
-            label: 'Billing cycle',
-            value: monthlyPrice,
-          ),
-          const _DisclosureRow(
             label: 'Automatic renewal',
-            value: 'No · no renewal date or automatic charge is scheduled',
+            value: subscription?.autoRenews == true
+                ? 'Yes · managed in Google Play'
+                : 'Off',
           ),
           const _DisclosureRow(
             label: 'Trials / manual grants',
@@ -1136,7 +1158,9 @@ class _BillingDisclosure extends StatelessWidget {
           _DisclosureRow(
             label: 'Cancellation',
             value: cancellationDate == null
-                ? 'Request here; finance confirms the effective date'
+                ? fromPlay
+                      ? 'Manage or cancel in Google Play'
+                      : 'Request here; finance confirms the effective date'
                 : 'Effective ${_formatDate(cancellationDate)}',
             isLast: true,
           ),
