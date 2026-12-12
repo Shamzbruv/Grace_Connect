@@ -5,16 +5,27 @@ class ReelModeHeader extends StatelessWidget {
       {super.key,
       required this.mode,
       required this.onModeChanged,
-      required this.onCreate});
+      required this.onCreate,
+      this.onShowCommunity});
   final String mode;
   final ValueChanged<String> onModeChanged;
   final VoidCallback onCreate;
+  final VoidCallback? onShowCommunity;
 
   @override
   Widget build(BuildContext context) => Row(children: [
         // Match the create button and its outer spacing so the tabs are centered
         // on the entire video, including on narrow phones and with larger text.
-        const SizedBox(width: 52),
+        SizedBox(
+          width: 52,
+          child: onShowCommunity == null
+              ? null
+              : IconButton(
+                  tooltip: 'Back to Community',
+                  onPressed: onShowCommunity,
+                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+                ),
+        ),
         Expanded(
             child: Center(
                 child: FittedBox(

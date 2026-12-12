@@ -5,9 +5,9 @@ import 'app_typography.dart';
 
 class AppTheme {
   // Premium Layout Constants
-  static const double radiusCard = 24.0;
-  static const double radiusButton = 16.0;
-  static const double radiusInput = 50.0; // Pill shape
+  static const double radiusCard = 16.0;
+  static const double radiusButton = 12.0;
+  static const double radiusInput = 12.0;
 
   static ThemeData get lightTheme {
     final colorScheme = ColorScheme.fromSeed(
@@ -16,10 +16,14 @@ class AppTheme {
     ).copyWith(
       primary: AppColors.primary, // Deep Navy
       onPrimary: Colors.white,
-      secondary: const Color(0xFF805500),
+      secondary: AppColors.warmInk,
       onSecondary: Colors.white,
-      secondaryContainer: const Color(0xFFFFE3AC),
+      secondaryContainer: AppColors.paleGold,
       onSecondaryContainer: const Color(0xFF291800),
+      primaryContainer: AppColors.warmSurface,
+      onPrimaryContainer: AppColors.primary,
+      outlineVariant: AppColors.warmBorder,
+      onSurfaceVariant: AppColors.textSecondary,
       tertiary: AppColors.tertiary,
       surface: AppColors.surface,
       onSurface: AppColors.textPrimary,
@@ -37,8 +41,12 @@ class AppTheme {
       primary: Color(
           0xFF90CAF9), // Lighter blue for dark mode visibility (M3 standard from Navy seed, approx)
       onPrimary: AppColors.primary,
-      secondary: AppColors.secondary, // Gold stays Gold
-      onSecondary: Colors.black,
+      secondary: const Color(0xFFE4BD7F),
+      onSecondary: AppColors.primary,
+      secondaryContainer: const Color(0xFF43362A),
+      onSecondaryContainer: const Color(0xFFF0D3A1),
+      outlineVariant: AppColors.darkBorder,
+      onSurfaceVariant: const Color(0xFFC0C4CD),
       tertiary: AppColors.tertiary,
       surface: AppColors.surfaceDark, // Deep Charcoal/Navy
       onSurface: AppColors.textPrimaryDark,
@@ -69,7 +77,7 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
-          elevation: 2,
+          elevation: 0,
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(radiusButton)),
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
@@ -77,11 +85,26 @@ class AppTheme {
               GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 50),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusButton),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 48),
+          side: BorderSide(color: colorScheme.outlineVariant),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusButton),
+          ),
+        ),
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark
-            ? const Color(0xFF2C3440)
-            : Colors.white, // Slightly lighter than surfaceDark for inputs
+        fillColor: isDark ? AppColors.surfaceDark : AppColors.surface,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         border: OutlineInputBorder(
@@ -90,24 +113,31 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusInput),
-          borderSide: BorderSide(
-              color: isDark ? Colors.white12 : const Color(0xFFE0E0E0),
-              width: 1),
+          borderSide: BorderSide(color: colorScheme.outlineVariant, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusInput),
           borderSide: BorderSide(color: colorScheme.primary, width: 2),
         ),
-        hintStyle:
-            TextStyle(color: isDark ? Colors.white54 : AppColors.textSecondary),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusInput),
+          borderSide: BorderSide(color: colorScheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusInput),
+          borderSide: BorderSide(color: colorScheme.error, width: 2),
+        ),
+        hintStyle: TextStyle(color: colorScheme.onSurfaceVariant),
       ),
       cardTheme: CardThemeData(
         color: colorScheme.surface,
-        elevation: 4,
-        shadowColor: isDark ? const Color(0x80000000) : const Color(0x1A000000),
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
         margin: const EdgeInsets.symmetric(vertical: 8),
         shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusCard)),
+          borderRadius: BorderRadius.circular(radiusCard),
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
         clipBehavior: Clip.antiAlias,
       ),
       listTileTheme: ListTileThemeData(
@@ -118,9 +148,8 @@ class AppTheme {
         textColor: colorScheme.onSurface,
       ),
       iconTheme: IconThemeData(color: colorScheme.onSurface),
-      dividerTheme: DividerThemeData(
-          color: isDark ? Colors.white10 : const Color(0xFFEEEEEE),
-          thickness: 1),
+      dividerTheme:
+          DividerThemeData(color: colorScheme.outlineVariant, thickness: 1),
       sliderTheme: SliderThemeData(
         activeTrackColor: colorScheme.primary,
         inactiveTrackColor: colorScheme.onSurface.withValues(alpha: 0.22),

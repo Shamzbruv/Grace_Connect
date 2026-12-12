@@ -18,6 +18,7 @@ class AppScaffold extends StatelessWidget {
   final Widget? drawer;
   final bool showBottomMenu;
   final double? appBarHeight;
+  final PreferredSizeWidget? appBarBottom;
   final TextStyle? appBarTitleStyle;
   final bool bodySafeAreaTop;
   final String? tutorialId;
@@ -37,6 +38,7 @@ class AppScaffold extends StatelessWidget {
     this.drawer,
     this.showBottomMenu = false,
     this.appBarHeight,
+    this.appBarBottom,
     this.appBarTitleStyle,
     this.bodySafeAreaTop = true,
     this.tutorialId,
@@ -60,6 +62,7 @@ class AppScaffold extends StatelessWidget {
       appBar: title != null
           ? AppBar(
               toolbarHeight: appBarHeight,
+              bottom: appBarBottom,
               title: tutorialId == null
                   ? Text(title!, style: appBarTitleStyle)
                   : TutorialAnchor(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../tutorial/tutorial_controller.dart';
 import '../../tutorial/tutorial_anchor.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -26,12 +27,14 @@ import '../../widgets/share/content_share_sheet.dart';
 /// instantly. Everything else is poster-only. Under Data Saver only the
 /// current reel initializes at all, so nothing speculative is downloaded.
 class ReelGraceScreen extends StatefulWidget {
-  const ReelGraceScreen({super.key, required this.isActive, this.reelId});
+  const ReelGraceScreen(
+      {super.key, required this.isActive, this.reelId, this.onShowCommunity});
 
   /// Whether Reel Grace is the visible mode. When false, playback stops --
   /// the widget stays alive so the feed position survives a mode switch.
   final bool isActive;
   final String? reelId;
+  final VoidCallback? onShowCommunity;
 
   @override
   State<ReelGraceScreen> createState() => _ReelGraceScreenState();
@@ -499,6 +502,13 @@ class _ReelGraceScreenState extends State<ReelGraceScreen>
 
   @override
   Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: _buildReelFeed(context),
+    );
+  }
+
+  Widget _buildReelFeed(BuildContext context) {
     final tutorialPaused = context.select<TutorialController?, bool>(
         (controller) => controller?.guiding('reel_grace') ?? false);
     return VisibilityDetector(
@@ -513,7 +523,7 @@ class _ReelGraceScreenState extends State<ReelGraceScreen>
         if (mounted) setState(() {});
       },
       child: ColoredBox(
-        color: Colors.black,
+        color: const Color(0xFF11151D),
         child: SafeArea(
           bottom: false,
           child: Stack(
@@ -603,6 +613,7 @@ class _ReelGraceScreenState extends State<ReelGraceScreen>
                   child: ReelModeHeader(
                     mode: _mode,
                     onModeChanged: _switchMode,
+                    onShowCommunity: widget.onShowCommunity,
                     onCreate: () async {
                       setState(() => _overlayOpen = true);
                       final posted = await Navigator.of(context).push<bool>(
