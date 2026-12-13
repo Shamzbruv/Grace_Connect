@@ -23,7 +23,7 @@ class GooglePlaySubscriptionPanel extends StatefulWidget {
 class _GooglePlaySubscriptionPanelState
     extends State<GooglePlaySubscriptionPanel> {
   final _billing = GooglePlayChurchBilling();
-  late Future<({String productId, String basePlanId, String price})?> _catalog;
+  late Future<GooglePlayPlan?> _catalog;
   bool _busy = false;
 
   @override
@@ -83,6 +83,7 @@ class _GooglePlaySubscriptionPanelState
       }
     } on PlatformException catch (error) {
       if (mounted) {
+        if (error.code == 'offer_unavailable') setState(_loadCatalog);
         _message(error.message ?? 'Google Play checkout is unavailable.');
       }
     } catch (_) {
@@ -104,9 +105,7 @@ class _GooglePlaySubscriptionPanelState
   Widget build(BuildContext context) {
     final subscription = widget.management.subscription;
     final fromPlay = subscription?.source == 'google_play';
-    return FutureBuilder<
-      ({String productId, String basePlanId, String price})?
-    >(
+    return FutureBuilder<GooglePlayPlan?>(
       future: _catalog,
       builder: (context, snapshot) {
         final offer = snapshot.data;
@@ -156,7 +155,11 @@ class _GooglePlaySubscriptionPanelState
                 const SizedBox(height: 8),
                 if (offer != null && canStart) ...[
                   Text(
-                    '${offer.price} per month for ${widget.management.calculatedTier.label}.',
+                    offer.trial
+                        ? '1 month free, then ${offer.price} per month for '
+                              '${widget.management.calculatedTier.label}.'
+                        : '${offer.price} per month for '
+                              '${widget.management.calculatedTier.label}.',
                   ),
                   const Text('Renews monthly until cancelled in Google Play.'),
                   const SizedBox(height: 12),
@@ -168,9 +171,14 @@ class _GooglePlaySubscriptionPanelState
                               churchId: widget.management.churchId,
                               productId: offer.productId,
                               basePlanId: offer.basePlanId,
+                              trial: offer.trial,
                             ),
                           ),
-                    child: const Text('Subscribe with Google Play'),
+                    child: Text(
+                      offer.trial
+                          ? 'Start free trial with Google Play'
+                          : 'Subscribe with Google Play',
+                    ),
                   ),
                 ],
                 if (fromPlay)

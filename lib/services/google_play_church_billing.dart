@@ -3,6 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+typedef GooglePlayPlan = ({
+  String productId,
+  String basePlanId,
+  String price,
+  bool trial,
+});
+
 class GooglePlayChurchBilling {
   GooglePlayChurchBilling({SupabaseClient? client})
     : _client = client ?? Supabase.instance.client;
@@ -14,26 +21,31 @@ class GooglePlayChurchBilling {
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  Future<({String productId, String basePlanId, String price})?> catalog(
-    String churchId,
-  ) async {
+  Future<GooglePlayPlan?> catalog(String churchId) async {
     final result = await _call('catalog', churchId: churchId);
     final productId = result['productId'] as String?;
     final basePlanId = result['basePlanId'] as String?;
     if (productId == null || basePlanId == null) return null;
 
-    final price = await _channel.invokeMethod<String>('catalog', {
+    final offer = await _channel.invokeMapMethod<String, dynamic>('catalog', {
       'productId': productId,
       'basePlanId': basePlanId,
     });
+    final price = offer?['price'] as String?;
     if (price == null) return null;
-    return (productId: productId, basePlanId: basePlanId, price: price);
+    return (
+      productId: productId,
+      basePlanId: basePlanId,
+      price: price,
+      trial: offer?['trial'] == true,
+    );
   }
 
   Future<String> subscribe({
     required String churchId,
     required String productId,
     required String basePlanId,
+    required bool trial,
   }) async {
     final checkout = await _call(
       'begin',
@@ -43,6 +55,7 @@ class GooglePlayChurchBilling {
     final purchases = await _channel.invokeListMethod<dynamic>('purchase', {
       'productId': productId,
       'basePlanId': basePlanId,
+      'trial': trial,
       'accountId': checkout['accountId'],
       'checkoutId': checkout['checkoutId'],
     });

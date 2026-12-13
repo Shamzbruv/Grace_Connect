@@ -19,7 +19,12 @@ Use application ID `love.graceconnect`. Each subscription uses an auto-renewing 
 | 701–900 | `grace_connect_tier_701_900` | 153 |
 | 901–1,000 | `grace_connect_tier_901_1000` | 170 |
 
-Churches with more than 1,000 members receive a custom quote. The in-app flow uses the standard monthly base plan. Rejoining after expiry starts from the church subscription screen so the new purchase can be attributed to the correct church.
+Churches with more than 1,000 members receive a custom quote. The in-app flow uses the monthly base plan. On each tier, add an offer with ID
+`one-month-free`, the **New customer acquisition** eligibility rule for Play
+accounts that have never had a Grace Connect subscription, and one **Free trial**
+phase of **1 month**. The app displays the eligible trial and the localized
+renewal price before opening checkout. Ineligible users see the regular monthly
+plan. Rejoining after expiry starts from the church subscription screen so the new purchase can be attributed to the correct church.
 
 ## Server configuration
 

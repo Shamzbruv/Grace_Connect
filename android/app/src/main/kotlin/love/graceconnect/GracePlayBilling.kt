@@ -16,6 +16,10 @@ internal class GracePlayBilling(
     private val activity: Activity,
     private val channel: MethodChannel,
 ) {
+    private companion object {
+        const val ONE_MONTH_TRIAL = "one-month-free"
+    }
+
     private var purchaseResult: MethodChannel.Result? = null
     private var connected = false
     private var connecting = false
@@ -49,7 +53,10 @@ internal class GracePlayBilling(
                         result.error("invalid_product", "Missing Google Play product.", null)
                     } else if (call.method == "catalog") {
                         queryOffer(product, plan, result) { _, offer ->
-                            result.success(offer.pricingPhases.pricingPhaseList.last().formattedPrice)
+                            result.success(mapOf(
+                                "price" to offer.pricingPhases.pricingPhaseList.last().formattedPrice,
+                                "trial" to (offer.offerId == ONE_MONTH_TRIAL),
+                            ))
                         }
                     } else {
                         val accountId = call.argument<String>("accountId")
@@ -57,7 +64,8 @@ internal class GracePlayBilling(
                         if (accountId == null || checkoutId == null || purchaseResult != null) {
                             result.error("checkout_unavailable", "Google Play checkout is unavailable.", null)
                         } else {
-                            queryOffer(product, plan, result) { details, offer ->
+                            val trial = call.argument<Boolean>("trial") == true
+                            queryOffer(product, plan, result, trial) { details, offer ->
                                 if (purchaseResult != null) {
                                     result.error("checkout_busy", "Google Play checkout is already open.", null)
                                 } else {
@@ -127,6 +135,7 @@ internal class GracePlayBilling(
         product: String,
         plan: String,
         result: MethodChannel.Result,
+        trial: Boolean? = null,
         onOffer: (ProductDetails, ProductDetails.SubscriptionOfferDetails) -> Unit,
     ) = whenConnected(result) {
         val query = QueryProductDetailsParams.newBuilder()
@@ -138,13 +147,36 @@ internal class GracePlayBilling(
         client.queryProductDetailsAsync(query) { response, catalog ->
             activity.runOnUiThread {
                 val details = catalog.productDetailsList.firstOrNull()
-                val offer = details?.subscriptionOfferDetails?.firstOrNull {
-                    it.basePlanId == plan && it.offerId == null &&
+                if (response.responseCode != BillingClient.BillingResponseCode.OK || details == null) {
+                    billingError(result)
+                    return@runOnUiThread
+                }
+
+                val offers = details.subscriptionOfferDetails.orEmpty().filter {
+                    it.basePlanId == plan &&
                         it.pricingPhases.pricingPhaseList.lastOrNull()?.billingPeriod == "P1M"
                 }
-                if (response.responseCode == BillingClient.BillingResponseCode.OK && details != null && offer != null) {
+                val freeTrial = offers.firstOrNull { offer ->
+                    val phases = offer.pricingPhases.pricingPhaseList
+                    offer.offerId == ONE_MONTH_TRIAL && phases.size == 2 &&
+                        phases.first().billingPeriod == "P1M" &&
+                        phases.first().priceAmountMicros == 0L
+                }
+                val paidPlan = offers.firstOrNull { it.offerId == null }
+                val offer = when (trial) {
+                    true -> freeTrial
+                    false -> paidPlan
+                    null -> freeTrial ?: paidPlan
+                }
+                if (offer == null) {
+                    result.error(
+                        "offer_unavailable",
+                        "This Google Play offer is unavailable. Refresh and try again.",
+                        null,
+                    )
+                } else {
                     onOffer(details, offer)
-                } else billingError(result)
+                }
             }
         }
     }

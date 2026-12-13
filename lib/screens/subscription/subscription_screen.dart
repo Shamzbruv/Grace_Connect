@@ -1146,8 +1146,8 @@ class _BillingDisclosure extends StatelessWidget {
                 : 'Off',
           ),
           const _DisclosureRow(
-            label: 'Trials / manual grants',
-            value: 'Never auto-convert to a paid subscription',
+            label: 'Manually granted trials',
+            value: 'End without an automatic charge',
           ),
           _DisclosureRow(
             label: 'Current access through',
