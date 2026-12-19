@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'screens/account_updates.dart';
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -77,6 +76,7 @@ import 'screens/splash_screen.dart';
 import 'screens/profile/profile_screen.dart';
 import 'screens/profile/public_profile_screen.dart';
 import 'screens/profile/edit_public_profile_screen.dart';
+import 'screens/account_updates.dart';
 import 'screens/profile/support_screen.dart';
 import 'screens/notifications/notifications_screen.dart';
 import 'screens/study_groups/study_group_list_screen.dart';

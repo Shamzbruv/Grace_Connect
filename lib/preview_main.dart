@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'models/bible_data.dart';
+import 'models/church_subscription_management.dart';
+import 'screens/account_updates.dart';
+import 'services/google_play_church_billing.dart';
 import 'models/event_model.dart';
 import 'models/reel.dart';
 import 'preview_mode.dart';
@@ -169,7 +172,7 @@ class _ReviewState extends State<Review> {
                     const Padding(
                         padding: EdgeInsets.symmetric(vertical: 9),
                         child: Text(
-                            '2.0.2 + 44     /     Sample data     /     Payments off',
+                            '2.0.3 + 45     /     Sample data     /     Payments off',
                             style: TextStyle(
                                 color: Color(0xffccd4da), fontSize: 12))),
                 ]),
@@ -195,6 +198,8 @@ class _ReviewState extends State<Review> {
                 '/settings' || '/settings/bible' => const BibleSettingsScreen(),
                 '/tutorials' => const TutorialPreview(),
                 '/subscription' => const _Plans(),
+                '/policy-updates' =>
+                  PolicyUpdates(inbox: _SampleInbox(context)),
                 '/daily_word' || '/read' => BibleReaderScreen(
                     book: BibleData.allBooks
                         .firstWhere((b) => b.name == 'Psalms'),
@@ -274,6 +279,11 @@ class _Links extends StatelessWidget {
           ('Read Psalm 23', '/read', Icons.menu_book_outlined),
           ('Reading settings', '/settings/bible', Icons.text_fields),
           ('Tutorials', '/tutorials', Icons.school_outlined),
+          (
+            'Policy updates · sample notice',
+            '/policy-updates',
+            Icons.policy_outlined
+          ),
           (
             'Plan options · sample prices',
             '/subscription',
@@ -372,28 +382,97 @@ class _Plans extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(20), children: [
         const Text(
             'Sample prices · Eligible accounts only. Payments are disabled.'),
-        for (final plan in const [
-          ('monthly', 'USD 5'),
-          ('quarterly', 'USD 15'),
-          ('annual', 'USD 60')
-        ])
-          PlayPlanButton(
-              plan: (
-                basePlanId: plan.$1,
-                price: plan.$2,
-                offerId: 'one-month-free'
-              ),
-              testing: true,
-              onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                          title: const Text('Preview only'),
-                          content: Text(
-                              'One free month on the ${plan.$1} plan. No checkout was started.'),
-                          actions: [
-                            TextButton(
-                                onPressed: () => Navigator.pop(context),
-                                child: const Text('Close'))
-                          ]))),
+        GooglePlaySubscriptionPanel(
+          management: ChurchSubscriptionManagement.fromMap({
+            'churchId': 'preview',
+            'churchName': 'Sample church',
+            'memberCount': 15,
+            'subscription': {'status': 'trialing', 'autoRenews': false},
+          }),
+          billing: _SampleBilling(context),
+          onRefresh: () async {},
+        ),
       ]));
+}
+
+class _SampleBilling implements GooglePlayChurchBilling {
+  _SampleBilling(this.context);
+  final BuildContext context;
+
+  @override
+  Future<PlayCatalog> catalog(String churchId) async => (
+        productId: 'preview',
+        testMode: true,
+        trialBypass: true,
+        periods: const ['monthly', 'quarterly', 'annual'],
+        plans: [
+          for (final plan in const [
+            ('monthly', 'USD 5'),
+            ('quarterly', 'USD 15'),
+            ('annual', 'USD 60')
+          ])
+            (basePlanId: plan.$1, offerId: 'one-month-free', price: plan.$2)
+        ]
+      );
+
+  @override
+  Future<String> restore() async => 'empty';
+
+  @override
+  Future<String> subscribe(
+      {required String churchId,
+      required PlayCatalog catalog,
+      required PlayPlan plan}) async {
+    await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+                title: const Text('Preview only'),
+                content: Text(
+                    'One free month on the ${plan.basePlanId} plan. No checkout was started.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Close'))
+                ]));
+    return 'empty';
+  }
+}
+
+class _SampleInbox implements PolicyInbox {
+  _SampleInbox(this.context);
+  final BuildContext context;
+  bool acknowledged = false;
+  @override
+  String get account => 'sample';
+  @override
+  Future<List<Map<String, dynamic>>> load() async => [
+        {
+          'id': 'sample',
+          'title': 'Sample privacy notice',
+          'version': '1',
+          'path': 'sample.html',
+          'current': true,
+          'summary':
+              'Review this sample document before acknowledging it. This preview saves nothing to your account.',
+          'ack': acknowledged ? 'local' : null
+        }
+      ];
+  @override
+  Future<bool> open(Uri url) async =>
+      await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                  title: const Text('Sample privacy notice'),
+                  content: const Text(
+                      'This local preview uses sample church data. Acknowledging this example only changes this screen. Closing the screen clears the acknowledgement.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Done'))
+                  ])) ??
+      false;
+  @override
+  Future<void> record(String id, bool acknowledge) async {
+    if (acknowledge) acknowledged = true;
+  }
 }

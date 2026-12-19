@@ -10,8 +10,10 @@ class GooglePlaySubscriptionPanel extends StatefulWidget {
     super.key,
     required this.management,
     required this.onRefresh,
+    this.billing,
   });
 
+  final GooglePlayChurchBilling? billing;
   final ChurchSubscriptionManagement management;
   final Future<void> Function() onRefresh;
 
@@ -21,29 +23,39 @@ class GooglePlaySubscriptionPanel extends StatefulWidget {
 }
 
 class _GooglePlaySubscriptionPanelState
-    extends State<GooglePlaySubscriptionPanel> {
-  final _billing = GooglePlayChurchBilling();
+    extends State<GooglePlaySubscriptionPanel> with WidgetsBindingObserver {
+  late final _billing = widget.billing ?? GooglePlayChurchBilling();
   late Future<PlayCatalog?> _catalog;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadCatalog();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_busy) setState(_loadCatalog);
   }
 
   @override
   void didUpdateWidget(GooglePlaySubscriptionPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.management.calculatedTier.code !=
-            widget.management.calculatedTier.code ||
-        oldWidget.management.churchId != widget.management.churchId) {
-      _loadCatalog();
-    }
+    if (oldWidget.management != widget.management) _loadCatalog();
   }
 
   void _loadCatalog() {
-    _catalog = _billing.catalog(widget.management.churchId);
+    _catalog = _billing
+        .catalog(widget.management.churchId)
+        .timeout(const Duration(seconds: 25));
   }
 
   Future<void> _process(
@@ -111,39 +123,22 @@ class _GooglePlaySubscriptionPanelState
     return FutureBuilder<PlayCatalog?>(
       future: _catalog,
       builder: (context, snapshot) {
-        final offer = snapshot.data;
+        final loading = snapshot.connectionState != ConnectionState.done;
+        // FutureBuilder retains the previous snapshot during a refresh.
+        final offer = loading ? null : snapshot.data;
+        final active = subscription?.isCurrentlyActive == true;
+        final trial = subscription?.status == 'trialing' &&
+            subscription?.autoRenews != true &&
+            !fromPlay;
         final canStart = offer != null &&
-            (subscription?.isCurrentlyActive != true || offer.trialBypass) &&
+            (!active || (trial && offer.testMode && offer.trialBypass)) &&
             (!fromPlay || subscription?.autoRenews != true);
-        if (!fromPlay && offer == null) {
-          if (snapshot.hasError ||
-              snapshot.connectionState == ConnectionState.done) {
-            if (widget.management.calculatedTier.customQuote ||
-                subscription?.isCurrentlyActive == true) {
-              return const SizedBox.shrink();
-            }
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Google Play checkout is currently unavailable for this church.',
-                    ),
-                    if (snapshot.hasError)
-                      TextButton(
-                        onPressed: () => setState(_loadCatalog),
-                        child: const Text('Retry Google Play'),
-                      ),
-                  ],
-                ),
-              ),
-            );
-          }
+        if (!fromPlay &&
+            (widget.management.calculatedTier.customQuote ||
+                (active && !trial) ||
+                (active && !loading && !snapshot.hasError && !canStart))) {
           return const SizedBox.shrink();
         }
-        if (!fromPlay && !canStart) return const SizedBox.shrink();
         return Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -155,27 +150,57 @@ class _GooglePlaySubscriptionPanelState
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                if (offer != null && canStart) ...[
+                if (loading) ...[
+                  const Text('Checking available plans…'),
+                  const LinearProgressIndicator(),
+                ] else if (snapshot.hasError ||
+                    (!fromPlay && offer == null)) ...[
+                  Text(snapshot.hasError
+                      ? 'Could not load Google Play plans. Check your connection and try again.'
+                      : 'Google Play checkout is currently unavailable for this church.'),
+                  TextButton(
+                      onPressed: _busy ? null : () => setState(_loadCatalog),
+                      child: const Text('Retry Google Play')),
+                ] else if (offer != null && canStart) ...[
                   if (offer.testMode)
                     const Text(
                         'Test mode only. Use a Google Play license tester and a test card. Cancel if a real payment method appears. Your existing access will not change.'),
                   Text(widget.management.calculatedTier.label),
-                  for (final plan in offer.plans)
-                    PlayPlanButton(
-                      plan: plan,
-                      testing: offer.testMode,
-                      onPressed: _busy
-                          ? null
-                          : () => _process(
-                                () => _billing.subscribe(
-                                  churchId: widget.management.churchId,
-                                  catalog: offer,
-                                  plan: plan,
+                  if (trial && active)
+                    const Text('Your existing church trial stays in place.'),
+                  for (final period in offer.periods)
+                    if (offer.plans
+                            .where((p) => p.basePlanId == period)
+                            .firstOrNull
+                        case final plan?)
+                      PlayPlanButton(
+                        plan: plan,
+                        testing: offer.testMode,
+                        onPressed: _busy
+                            ? null
+                            : () => _process(
+                                  () => _billing.subscribe(
+                                    churchId: widget.management.churchId,
+                                    catalog: offer,
+                                    plan: plan,
+                                  ),
                                 ),
-                              ),
-                    ),
-                  const Text(
-                      'Renews automatically at the price shown unless cancelled in Google Play.'),
+                      )
+                    else
+                      Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                              '${period[0].toUpperCase()}${period.substring(1)} · Unavailable on this Play account')),
+                  if (offer.plans.length < offer.periods.length) ...[
+                    const Text(
+                        'Install Grace Connect from Google Play and check that the correct Play account is selected.'),
+                    TextButton(
+                        onPressed: _busy ? null : () => setState(_loadCatalog),
+                        child: const Text('Retry Google Play')),
+                  ],
+                  if (offer.plans.isNotEmpty)
+                    const Text(
+                        'Renews automatically at the price shown unless cancelled in Google Play.'),
                 ],
                 if (fromPlay)
                   OutlinedButton(

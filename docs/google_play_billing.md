@@ -52,7 +52,9 @@ The app receives the purchase token from Google Play. The server re-reads the pu
 
 ## Internal test
 
-All 25 plans and 25 offers are drafts. Drafts cannot be exercised in Play checkout. Leave them inactive pending separate authorization. The existing signed build 43 predates the new checkout and does not contain these Android changes. A new internal build is needed for device testing.
+On December 19 the owner confirmed that Google Play had activated the monthly, quarterly and annual plans for `grace_connect_tier_0_50` and their one-month trial offers. Leave the other plans and offers unchanged. The deployed RTDN diagnostic counts drafts only, so its count excludes activated plans.
+
+In 2.0.2+44, a failed or empty Play catalog could hide the entire panel during a church trial. Build 45 puts the Android panel above the account details, refreshes after resume and pull-to-refresh, and shows a retry action. The server must authorize a test checkout for an existing trial. A missing price or offer never creates a checkout button. Check membership and billing permissions, Play installation, account, country and offer eligibility if prices are unavailable. The localhost sample uses no live services for billing or policy actions.
 
 When testing is separately authorized and eligible plans are available, use a license tester on the internal track. A Play trial alone does not guarantee a no-charge test. Cancel if Google Play does not explicitly show a test payment method. Never use a real payment method. Check the exact trial, localized renewal price and interval before starting. Verify the isolated test state, restore, renewal, cancellation, expiry, and the unchanged church trial on Android and web.
 

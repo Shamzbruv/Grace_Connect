@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grace_connect/main.dart';
 import 'package:grace_connect/providers/theme_provider.dart';
@@ -14,6 +15,22 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
+    const play = MethodChannel('de.ffuf.in_app_update/methods');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var checks = 0;
+    messenger.setMockMethodCallHandler(play, (call) async {
+      expect(call.method, 'checkForUpdate');
+      if (++checks == 1) throw PlatformException(code: 'offline');
+      return {
+        'updateAvailability': 1,
+        'flexibleAllowed': false,
+        'immediateAllowed': false,
+        'installStatus': 0,
+        'updatePriority': 0,
+        'packageName': 'love.graceconnect',
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(play, null));
 
     await tester.pumpWidget(
       MultiProvider(
@@ -27,6 +44,12 @@ void main() {
 
     expect(find.byType(SplashScreen), findsOneWidget);
     expect(find.text('Grace Connect'), findsOneWidget);
+    expect(checks, 1);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(checks, 2);
 
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();

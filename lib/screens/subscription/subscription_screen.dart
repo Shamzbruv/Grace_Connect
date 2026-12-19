@@ -439,6 +439,12 @@ class _SubscriptionBody extends StatelessWidget {
             hasRecordedSubscription: subscription != null,
           ),
           const SizedBox(height: 16),
+          if (playAndroid)
+            GooglePlaySubscriptionPanel(
+              key: ValueKey(management.churchId),
+              management: management,
+              onRefresh: onRefresh,
+            ),
           LayoutBuilder(
             builder: (context, constraints) {
               final tileWidth = (constraints.maxWidth - 12) / 2;
@@ -462,17 +468,17 @@ class _SubscriptionBody extends StatelessWidget {
                     value: fromPlay
                         ? 'Google Play'
                         : subscription?.monthlyUsd != null
-                        ? 'US\$${subscription!.monthlyUsd}'
-                        : tier.customQuote
-                        ? 'Custom'
-                        : 'US\$${tier.monthlyUsd}',
+                            ? 'US\$${subscription!.monthlyUsd}'
+                            : tier.customQuote
+                                ? 'Custom'
+                                : 'US\$${tier.monthlyUsd}',
                     detail: fromPlay
                         ? 'Billed by Google Play'
                         : subscription?.monthlyJmd != null
-                        ? '(${ChurchSubscriptionTier.formatJmd(subscription!.monthlyJmd!)}) approx.'
-                        : tier.customQuote
-                        ? 'No recorded amount'
-                        : '(${ChurchSubscriptionTier.formatJmd(tier.monthlyJmd!)}) approx.',
+                            ? '(${ChurchSubscriptionTier.formatJmd(subscription!.monthlyJmd!)}) approx.'
+                            : tier.customQuote
+                                ? 'No recorded amount'
+                                : '(${ChurchSubscriptionTier.formatJmd(tier.monthlyJmd!)}) approx.',
                   ),
                   _MetricTile(
                     width: tileWidth,
@@ -505,12 +511,6 @@ class _SubscriptionBody extends StatelessWidget {
             const _HonestBillingNotice(),
             const SizedBox(height: 12),
           ],
-          if (playAndroid)
-            GooglePlaySubscriptionPanel(
-              key: ValueKey(management.churchId),
-              management: management,
-              onRefresh: onRefresh,
-            ),
           _BillingDisclosure(management: management),
           const SizedBox(height: 20),
           _IncludedServices(terms: management.billingTerms),
@@ -525,11 +525,9 @@ class _SubscriptionBody extends StatelessWidget {
             _SoftPanel(
               child: Column(
                 children: [
-                  for (
-                    var index = 0;
-                    index < ChurchSubscriptionTier.all.length;
-                    index++
-                  ) ...[
+                  for (var index = 0;
+                      index < ChurchSubscriptionTier.all.length;
+                      index++) ...[
                     _TierRow(
                       tier: ChurchSubscriptionTier.all[index],
                       selected:
@@ -1114,14 +1112,14 @@ class _BillingDisclosure extends StatelessWidget {
     final monthlyPrice = fromPlay
         ? 'See your plan in Google Play'
         : subscription == null
-        ? tier.customQuote
-              ? 'Monthly · no amount recorded (reference tier)'
-              : '${tier.priceLabel} every month (reference tier)'
-        : subscription.monthlyUsd == null
-        ? 'Monthly · amount not recorded'
-        : 'US\$${subscription.monthlyUsd}'
-              '${subscription.monthlyJmd == null ? '' : ' (${ChurchSubscriptionTier.formatJmd(subscription.monthlyJmd!)}) approx.'}'
-              ' every month';
+            ? tier.customQuote
+                ? 'Monthly · no amount recorded (reference tier)'
+                : '${tier.priceLabel} every month (reference tier)'
+            : subscription.monthlyUsd == null
+                ? 'Monthly · amount not recorded'
+                : 'US\$${subscription.monthlyUsd}'
+                    '${subscription.monthlyJmd == null ? '' : ' (${ChurchSubscriptionTier.formatJmd(subscription.monthlyJmd!)}) approx.'}'
+                    ' every month';
     return _SoftPanel(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1147,7 +1145,8 @@ class _BillingDisclosure extends StatelessWidget {
           ),
           const _DisclosureRow(
             label: 'Church trials and manual grants',
-            value: 'Do not auto-convert. Google Play trials renew on the selected plan unless cancelled.',
+            value:
+                'Do not auto-convert. Google Play trials renew on the selected plan unless cancelled.',
           ),
           _DisclosureRow(
             label: 'Current access through',
@@ -1159,8 +1158,8 @@ class _BillingDisclosure extends StatelessWidget {
             label: 'Cancellation',
             value: cancellationDate == null
                 ? fromPlay
-                      ? 'Manage or cancel in Google Play'
-                      : 'Request here; finance confirms the effective date'
+                    ? 'Manage or cancel in Google Play'
+                    : 'Request here; finance confirms the effective date'
                 : 'Effective ${_formatDate(cancellationDate)}',
             isLast: true,
           ),

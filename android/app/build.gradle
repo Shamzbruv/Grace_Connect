@@ -116,8 +116,8 @@ android {
         applicationId graceConnectApplicationId
         minSdkVersion 26
         targetSdkVersion 36
-        versionCode 44
-        versionName "2.0.2"
+        versionCode 45
+        versionName "2.0.3"
         multiDexEnabled true
         manifestPlaceholders = [
             googleMapsApiKey: androidMapsApiKey,

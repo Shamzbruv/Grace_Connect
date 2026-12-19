@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -276,12 +277,14 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                     );
                   },
                 ),
+                if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+                  _buildActionTile(
+                      context, 'Check for Updates', Icons.system_update, () {
+                    Navigator.pushNamed(context, '/app-update');
+                  }),
                 _buildActionTile(
-                    context, 'Check for Updates', Icons.system_update, () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('You are on the latest version.')),
-                  );
+                    context, 'Policy updates', Icons.policy_outlined, () {
+                  Navigator.pushNamed(context, '/policy-updates');
                 }),
                 _buildActionTile(
                     context, 'Terms of Service', Icons.description_outlined,

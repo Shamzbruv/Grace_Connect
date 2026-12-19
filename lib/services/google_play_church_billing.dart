@@ -9,6 +9,7 @@ typedef PlayCatalog = ({
   bool testMode,
   bool trialBypass,
   List<PlayPlan> plans,
+  List<String> periods,
 });
 
 List<PlayPlan> eligiblePlayPlans(List<dynamic> allowed, List<dynamic> offers) {
@@ -49,16 +50,27 @@ class GooglePlayChurchBilling {
     final result = await _call('catalog', churchId: churchId);
     final product = result['productId'];
     if (product is! String || result['basePlanIds'] is! List) return null;
-    final offers = await _channel.invokeListMethod<dynamic>('catalog', {
-      'productId': product,
-    });
-    final plans =
-        eligiblePlayPlans(result['basePlanIds'] as List, offers ?? []);
-    if (plans.isEmpty) return null;
     final test = result['testMode'] == true;
+    final periods = [
+      for (final period in const ['monthly', 'quarterly', 'annual'])
+        if ((result['basePlanIds'] as List).contains(period)) period,
+    ];
+    if (periods.isEmpty) return null;
+    // Keep server eligibility separate from this device's Play availability.
+    // Missing prices and tokens must never enable checkout.
+    List<dynamic>? offers;
+    try {
+      offers = await _channel.invokeListMethod<dynamic>('catalog', {
+        'productId': product,
+      });
+    } on PlatformException {
+      if (!test) rethrow;
+    }
+    final plans = eligiblePlayPlans(periods, offers ?? []);
     return (
       productId: product,
       plans: plans,
+      periods: periods,
       testMode: test,
       trialBypass: test && result['trialBypass'] == true
     );

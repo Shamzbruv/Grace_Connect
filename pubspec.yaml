@@ -1,6 +1,6 @@
 name: grace_connect
 description: "Grace Connect - Church Management System"
-version: "2.0.2+44"
+version: "2.0.3+45"
 publish_to: "none"
 
 environment:

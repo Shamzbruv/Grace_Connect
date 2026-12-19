@@ -782,6 +782,9 @@ class NotificationService {
     final cleanEntityId = entityId?.trim() ?? '';
     final normalizedType = normalizeNotificationType(type ?? '');
 
+    if (normalizedType == 'policy_update') return '/policy-updates';
+    if (normalizedType == 'app_update') return '/app-update';
+
     // Invitation rows use the delivery-run id as their deduplication entity,
     // while the signed route carries the actual room id. Never reinterpret the
     // run id as a room id when opening the notification.

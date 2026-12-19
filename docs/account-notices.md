@@ -1,10 +1,12 @@
 # Grace Connect update and policy notifications
 
-## Integrate into the current release source
+## Android review for 2.0.3+45
 
-The parent of this change is 2.0.1+43. Apply only this commit to the current working release on a clean integration branch. Preserve the newer billing implementation, the current version number, signing configuration and all existing local work. Resolve any conflicts in main.dart or the notification service by keeping both features. The Supabase migration and function have already been applied. Do not deploy the rest of the older backend.
+The account notice changes are integrated with the build 44 billing, tutorial and widget code. Migration `20261219150748` and the notification function are already deployed. No redeployment is required.
 
-Run flutter pub get, format the changed Dart files, run flutter analyze and flutter test, and review the dependency lockfile. Test an upgrade between two internal Play builds. Confirm the Play prompt on launch and resume, a single local reminder per available version, dismiss and retry, permission denied, app restart and a fully updated phone. The app cannot turn on auto-update for the owner. A remote reminder is a separate, developer-triggered operation.
+On Android, launch and resume check Play availability with a 30-minute interval between successful checks. An eligible build produces a single in-app reminder, plus a local notification when permitted. Settings provides a manual Play check and a separate Policy updates screen. The localhost preview provides an isolated sample policy with an in-memory acknowledgement.
+
+Test an upgrade between two internal Play builds. Confirm the Play prompt on launch and resume, a single local reminder per available version, dismiss and retry, permission denied, app restart and a fully updated phone. The app cannot turn on auto-update for the owner. A remote reminder is a separate, developer-triggered operation.
 
 ## Developer portal
 
