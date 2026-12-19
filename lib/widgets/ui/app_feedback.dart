@@ -1,3 +1,4 @@
+import '../../theme/app_motion.dart';
 import 'package:flutter/material.dart';
 
 enum AppFeedbackType { info, success, warning, error }
@@ -10,12 +11,11 @@ class AppFeedback {
     String message, {
     AppFeedbackType type = AppFeedbackType.info,
   }) {
-    final theme = Theme.of(context);
     final color = switch (type) {
       AppFeedbackType.success => Colors.greenAccent.shade400,
       AppFeedbackType.warning => Colors.amberAccent.shade400,
-      AppFeedbackType.error => theme.colorScheme.error,
-      AppFeedbackType.info => theme.colorScheme.primary,
+      AppFeedbackType.error => const Color(0xFFFFB4AB),
+      AppFeedbackType.info => Colors.white,
     };
 
     ScaffoldMessenger.of(context)
@@ -24,7 +24,16 @@ class AppFeedback {
         SnackBar(
           content: Row(
             children: [
-              Icon(_iconFor(type), color: color, size: 22),
+              TweenAnimationBuilder<double>(
+                  duration: AppMotion.duration(context, AppMotion.travel),
+                  tween: Tween(
+                      begin:
+                          MediaQuery.disableAnimationsOf(context) ? 1.0 : .65,
+                      end: 1.0),
+                  curve: AppMotion.curve,
+                  builder: (_, value, child) =>
+                      Transform.scale(scale: value, child: child),
+                  child: Icon(_iconFor(type), color: color, size: 22)),
               const SizedBox(width: 12),
               Expanded(child: Text(message)),
             ],
@@ -47,7 +56,7 @@ class AppFeedback {
         final theme = Theme.of(context);
         return Dialog(
           insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -88,20 +97,18 @@ class AppFeedback {
                   ),
                 ),
                 const SizedBox(height: 22),
-                Row(
+                OverflowBar(
+                  alignment: MainAxisAlignment.end,
+                  spacing: 12,
+                  overflowSpacing: 8,
                   children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: Text(cancelLabel),
-                      ),
+                    OutlinedButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: Text(cancelLabel),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: Text(confirmLabel),
-                      ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: Text(confirmLabel),
                     ),
                   ],
                 ),

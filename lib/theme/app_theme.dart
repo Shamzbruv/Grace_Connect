@@ -1,6 +1,8 @@
+import 'app_motion.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
+import 'package:flutter/services.dart';
 import 'app_typography.dart';
 
 class AppTheme {
@@ -38,8 +40,7 @@ class AppTheme {
       seedColor: AppColors.primary,
       brightness: Brightness.dark,
     ).copyWith(
-      primary: Color(
-          0xFF90CAF9), // Lighter blue for dark mode visibility (M3 standard from Navy seed, approx)
+      primary: const Color(0xFFEAD2A5),
       onPrimary: AppColors.primary,
       secondary: const Color(0xFFE4BD7F),
       onSecondary: AppColors.primary,
@@ -61,6 +62,19 @@ class AppTheme {
     final isDark = colorScheme.brightness == Brightness.dark;
 
     return ThemeData(
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android:
+            GraceTransitions(PredictiveBackPageTransitionsBuilder()),
+        TargetPlatform.iOS: GraceTransitions(CupertinoPageTransitionsBuilder()),
+        TargetPlatform.macOS:
+            GraceTransitions(CupertinoPageTransitionsBuilder()),
+        TargetPlatform.windows:
+            GraceTransitions(FadeForwardsPageTransitionsBuilder()),
+        TargetPlatform.linux:
+            GraceTransitions(FadeForwardsPageTransitionsBuilder()),
+        TargetPlatform.fuchsia:
+            GraceTransitions(FadeForwardsPageTransitionsBuilder()),
+      }),
       useMaterial3: true,
       colorScheme: colorScheme,
       scaffoldBackgroundColor:
@@ -69,10 +83,38 @@ class AppTheme {
       textTheme:
           isDark ? AppTypography.darkTextTheme : AppTypography.lightTextTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        foregroundColor: colorScheme.onSurface,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle:
+            (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                .copyWith(
+                    statusBarColor: Colors.transparent,
+                    systemNavigationBarColor: colorScheme.surface,
+                    systemNavigationBarIconBrightness:
+                        isDark ? Brightness.light : Brightness.dark),
+        backgroundColor:
+            isDark ? AppColors.backgroundDark : AppColors.background,
         elevation: 0,
         centerTitle: true,
       ),
+      expansionTileTheme: ExpansionTileThemeData(
+          iconColor: colorScheme.secondary,
+          collapsedIconColor: colorScheme.onSurfaceVariant,
+          textColor: colorScheme.onSurface,
+          shape: const Border(),
+          collapsedShape: const Border()),
+      popupMenuTheme: PopupMenuThemeData(
+          color: colorScheme.surface,
+          elevation: 3,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radiusCard),
+              side: BorderSide(color: colorScheme.outlineVariant))),
+      progressIndicatorTheme:
+          ProgressIndicatorThemeData(color: colorScheme.secondary),
+      textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colorScheme.primary,
@@ -106,7 +148,7 @@ class AppTheme {
         filled: true,
         fillColor: isDark ? AppColors.surfaceDark : AppColors.surface,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusInput),
           borderSide: BorderSide.none,
@@ -165,6 +207,10 @@ class AppTheme {
         backgroundColor: isDark ? AppColors.surfaceDark : AppColors.background,
       ),
       bottomSheetTheme: BottomSheetThemeData(
+        constraints: const BoxConstraints(maxWidth: 640),
+        surfaceTintColor: Colors.transparent,
+        dragHandleColor: colorScheme.outline,
+        clipBehavior: Clip.antiAlias,
         backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
         modalBackgroundColor:
             isDark ? AppColors.surfaceDark : AppColors.surface,
@@ -181,7 +227,7 @@ class AppTheme {
           fontWeight: FontWeight.w600,
         ),
         actionTextColor: AppColors.goldHighlight,
-        elevation: 10,
+        elevation: 3,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
@@ -193,7 +239,7 @@ class AppTheme {
       dialogTheme: DialogThemeData(
         backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 16,
+        elevation: 4,
         titleTextStyle: GoogleFonts.outfit(
           color: colorScheme.onSurface,
           fontSize: 22,

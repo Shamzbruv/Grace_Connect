@@ -105,7 +105,9 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
                               title: 'Net Total',
                               amount: currencyFormat.format(net),
                               trend: net >= 0 ? 'Surplus' : 'Deficit',
-                              color: net >= 0 ? Colors.blue : Colors.orange,
+                              color: net >= 0
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.error,
                               isSmall: true,
                               icon: Icons.account_balance_wallet,
                             ),

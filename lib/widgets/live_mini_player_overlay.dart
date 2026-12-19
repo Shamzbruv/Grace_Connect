@@ -158,7 +158,7 @@ class _LiveMiniPlayerState extends State<_LiveMiniPlayer> {
                   width: width.clamp(220.0, 320.0).toDouble(),
                   child: SafeArea(
                     child: Material(
-                      elevation: 10,
+                      elevation: 5,
                       color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(8),
                       clipBehavior: Clip.antiAlias,

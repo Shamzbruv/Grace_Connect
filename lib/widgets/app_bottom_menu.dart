@@ -1,3 +1,5 @@
+import '../preview_mode.dart';
+import '../theme/app_motion.dart';
 import 'package:grace_connect/tutorial/tutorial_anchor.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -250,13 +252,16 @@ class AppBottomMenu extends StatelessWidget {
         ),
         child: NavigationBar(
           selectedIndex: effectiveSelectedIndex,
-          height: 66,
+          height: 70,
+          animationDuration: AppMotion.duration(context, AppMotion.travel),
           backgroundColor: feedShowsReels ? reelSurface : colors.surface,
           indicatorColor: feedShowsReels
               ? const Color(0xFF43362A)
               : colors.secondaryContainer,
           elevation: 0,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          labelBehavior: MediaQuery.textScalerOf(context).scale(12) > 18
+              ? NavigationDestinationLabelBehavior.onlyShowSelected
+              : NavigationDestinationLabelBehavior.alwaysShow,
           onDestinationSelected: (index) {
             final item = _primaryItems[index];
             if (_isPrimaryDisabled(index, effectiveAccess)) {
@@ -420,6 +425,7 @@ class AppBottomMenu extends StatelessWidget {
           },
           onLogOut: () async {
             Navigator.of(sheetContext).pop();
+            if (isLocalPreview) return;
             await Supabase.instance.client.auth.signOut();
             if (context.mounted) {
               Navigator.of(context)

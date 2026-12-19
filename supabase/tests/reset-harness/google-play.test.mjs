@@ -96,3 +96,56 @@ test('Play renews only the verified church, deduplicates orders, and prevents ov
     await db.close();
   }
 });
+
+test('license tests bind the approved church, leader, plan and offer and preserve live entitlements', async () => {
+  const db = new PGlite();
+  const church = 'church_ebe10d6cacb74f7e8ca7f378f4b3b319';
+  const migration = await readFile(new URL('../../migrations/20261213230840_isolate_google_play_test_checkouts.sql',import.meta.url),'utf8');
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role;
+      create schema private; create schema auth;
+      create function auth.role() returns text language sql as $$select 'service_role'::text$$;
+      create table public.churches(id text primary key, "placeId" text, church_status text);
+      insert into public.churches values ('${church}',null,'approved');
+      create table public.church_subscriptions(church_id text,status text,provider text,auto_renews boolean,current_period_end timestamptz, free_until timestamptz,grace_until timestamptz);
+      insert into public.church_subscriptions values ('${church}','trialing',null,false,now()+interval '30 days',null,null);
+      create function public.get_web_subscription_portal_context_internal(uuid)
+      returns jsonb language sql as $$select case when $1='${leader}' then
+        '{"churchId":"${church}","calculatedTier":{"tierCode":"tier_0_50"}}'::jsonb end$$;
+    `);
+    await db.exec(migration);
+    const rows = async (query,args=[]) => (await db.query(query,args)).rows;
+    const snapshot = () => rows('select * from public.church_subscriptions');
+    const before = await snapshot();
+    const start = async (c=church,user=leader,plan='quarterly',offer='one-month-free',tier='tier_0_50') =>
+      (await rows('select public.start_google_play_test_internal($1,$2,$3,$4,$5,$6) as x',[user,c,tier,account,plan,offer]))[0].x.sessionId;
+    await assert.rejects(start('other'));
+    await assert.rejects(start(church,otherLeader));
+    await assert.rejects(start(church,leader,'weekly'));
+    await assert.rejects(start(church,leader,'annual','other'));
+    await assert.rejects(start(church,leader,'quarterly',null,'tier_301_400'));
+    const id=await start();
+    const apply = async ({actor=leader,test=true,plan='quarterly',offer='one-month-free',c=church,
+      hash=token,acct=account,product='grace_connect_tier_0_50',state='active',delay=1,checkout=id}={}) =>
+      (await rows(`select public.apply_google_play_test_internal($1,$2,$3,$4,$5,$6,$7,true,now()+interval '1 day',now()+make_interval(secs=>$8),$9,$10,$11,$12) as x`,
+        [checkout,acct,actor,hash,product,'SUBSCRIPTION_STATE_'+state.toUpperCase(),state,delay,c,plan,offer,test]))[0].x;
+    for(const invalid of [{actor:otherLeader},{test:false},{plan:'annual'},{offer:null},{c:'other'},{acct:null},{product:'grace_connect_tier_51_100'}]){
+      assert.equal((await apply(invalid)).accepted,false);
+    }
+    assert.equal((await apply()).state,'active');
+    assert.equal((await apply({hash:'c'.repeat(64)})).accepted,false);
+    assert.equal((await apply({actor:null,checkout:null,acct:null,delay:5})).state,'active');
+    assert.equal((await apply({actor:null,delay:2})).state,'unchanged');
+    assert.equal((await apply({actor:null,state:'cancelled',delay:9})).state,'cancelled');
+    assert.deepEqual(await snapshot(),before);
+    assert.equal((await rows("select count(*)::int as n from private.google_play_test_checkouts"))[0].n,1);
+    await db.exec("update public.church_subscriptions set status='active'");
+    await assert.rejects(start(),/already has/);
+    await db.exec('set role authenticated');
+    await assert.rejects(start(),/permission denied/);
+    await assert.rejects(apply(),/permission denied/);
+  } finally {
+    await db.close();
+  }
+});

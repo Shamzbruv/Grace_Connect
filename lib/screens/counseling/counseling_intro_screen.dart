@@ -32,7 +32,7 @@ class CounselingIntroScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Icon(Icons.favorite, size: 80, color: Colors.indigo),
+            Icon(Icons.favorite_outline, size: 48, color: Theme.of(context).colorScheme.secondary),
             const SizedBox(height: 24),
             Text(
               'We Are Here For You',
@@ -63,7 +63,7 @@ class CounselingIntroScreen extends StatelessWidget {
                   ),
                   const Divider(),
                   ListTile(
-                    leading: const Icon(Icons.people, color: Colors.blue),
+                    leading: Icon(Icons.people, color: Theme.of(context).colorScheme.secondary),
                     title: Text('Supportive',
                         style:
                             GoogleFonts.poppins(fontWeight: FontWeight.bold)),
@@ -92,7 +92,6 @@ class CounselingIntroScreen extends StatelessWidget {
                       fontSize: 18, fontWeight: FontWeight.w600),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.indigo,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),

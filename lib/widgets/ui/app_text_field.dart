@@ -48,6 +48,9 @@ class AppTextField extends StatelessWidget {
         ],
         TextField(
           controller: controller,
+          scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+          textInputAction:
+              maxLines > 1 ? TextInputAction.newline : TextInputAction.done,
           obscureText: obscureText,
           keyboardType: keyboardType,
           onChanged: onChanged,
@@ -59,6 +62,7 @@ class AppTextField extends StatelessWidget {
             prefixIcon: prefixIcon != null ? Icon(prefixIcon) : null,
             suffixIcon: suffixIcon,
             errorText: errorText,
+            errorMaxLines: 4,
           ),
         ),
       ],

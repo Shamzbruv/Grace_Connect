@@ -51,11 +51,14 @@ class _StatItem extends StatelessWidget {
     return Column(
       children: [
         Text(count,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
-                color: Colors.blueAccent)),
-        Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                color: Theme.of(context).colorScheme.primary)),
+        Text(label,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
     );
   }

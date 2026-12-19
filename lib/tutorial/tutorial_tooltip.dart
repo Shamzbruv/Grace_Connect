@@ -19,8 +19,8 @@ class TutorialTooltip extends StatelessWidget {
         label: 'Step $counter. ${step.title}. ${step.message}',
         child: Material(
           color: theme.colorScheme.surface,
-          elevation: 12,
-          shadowColor: Colors.black45,
+          elevation: 5,
+          shadowColor: Colors.black26,
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: Column(mainAxisSize: MainAxisSize.min, children: [

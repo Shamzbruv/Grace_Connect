@@ -45,11 +45,17 @@ internal class GracePlayBilling(
                 "catalog", "purchase" -> {
                     val product = call.argument<String>("productId")
                     val plan = call.argument<String>("basePlanId")
-                    if (product == null || plan == null) {
+                    if (product == null || (call.method == "purchase" && plan == null)) {
                         result.error("invalid_product", "Missing Google Play product.", null)
                     } else if (call.method == "catalog") {
-                        queryOffer(product, plan, result) { _, offer ->
-                            result.success(offer.pricingPhases.pricingPhaseList.last().formattedPrice)
+                        queryOffers(product, result) { _, offers ->
+                            result.success(offers.map { offer ->
+                                mapOf(
+                                    "basePlanId" to offer.basePlanId,
+                                    "offerId" to offer.offerId,
+                                    "price" to offer.pricingPhases.pricingPhaseList.last().formattedPrice,
+                                )
+                            })
                         }
                     } else {
                         val accountId = call.argument<String>("accountId")
@@ -57,8 +63,17 @@ internal class GracePlayBilling(
                         if (accountId == null || checkoutId == null || purchaseResult != null) {
                             result.error("checkout_unavailable", "Google Play checkout is unavailable.", null)
                         } else {
-                            queryOffer(product, plan, result) { details, offer ->
-                                if (purchaseResult != null) {
+                            val offerId = call.argument<String>("offerId")
+                            val price = call.argument<String>("price")
+                            queryOffers(product, result) { details, offers ->
+                                // Never substitute a paid offer if trial eligibility changes.
+                                val offer = offers.singleOrNull {
+                                    it.basePlanId == plan && it.offerId == offerId &&
+                                        it.pricingPhases.pricingPhaseList.last().formattedPrice == price
+                                }
+                                if (offer == null) {
+                                    result.error("offer_changed", "Google Play offers changed. Refresh and try again.", null)
+                                } else if (purchaseResult != null) {
                                     result.error("checkout_busy", "Google Play checkout is already open.", null)
                                 } else {
                                     val request = BillingFlowParams.newBuilder()
@@ -123,11 +138,10 @@ internal class GracePlayBilling(
         })
     }
 
-    private fun queryOffer(
+    private fun queryOffers(
         product: String,
-        plan: String,
         result: MethodChannel.Result,
-        onOffer: (ProductDetails, ProductDetails.SubscriptionOfferDetails) -> Unit,
+        onOffers: (ProductDetails, List<ProductDetails.SubscriptionOfferDetails>) -> Unit,
     ) = whenConnected(result) {
         val query = QueryProductDetailsParams.newBuilder()
             .setProductList(listOf(
@@ -137,13 +151,30 @@ internal class GracePlayBilling(
             .build()
         client.queryProductDetailsAsync(query) { response, catalog ->
             activity.runOnUiThread {
-                val details = catalog.productDetailsList.firstOrNull()
-                val offer = details?.subscriptionOfferDetails?.firstOrNull {
-                    it.basePlanId == plan && it.offerId == null &&
-                        it.pricingPhases.pricingPhaseList.lastOrNull()?.billingPeriod == "P1M"
-                }
-                if (response.responseCode == BillingClient.BillingResponseCode.OK && details != null && offer != null) {
-                    onOffer(details, offer)
+                val details = catalog.productDetailsList.singleOrNull { it.productId == product }
+                if (response.responseCode == BillingClient.BillingResponseCode.OK && details != null) {
+                    val offers = details.subscriptionOfferDetails.orEmpty().filter { offer ->
+                        val period = when (offer.basePlanId) {
+                            "monthly" -> "P1M"
+                            "quarterly" -> "P3M"
+                            "annual" -> "P1Y"
+                            else -> return@filter false
+                        }
+                        val phases = offer.pricingPhases.pricingPhaseList
+                        val paid = phases.lastOrNull() ?: return@filter false
+                        val first = phases.first()
+                        val eligible = when (offer.offerId) {
+                            null -> phases.size == 1
+                            "one-month-free" -> phases.size == 2 &&
+                                first.priceAmountMicros == 0L && first.billingPeriod == "P1M" &&
+                                first.billingCycleCount == 1 &&
+                                first.recurrenceMode == ProductDetails.RecurrenceMode.FINITE_RECURRING
+                            else -> false
+                        }
+                        eligible && paid.billingPeriod == period && paid.priceAmountMicros > 0 &&
+                            paid.recurrenceMode == ProductDetails.RecurrenceMode.INFINITE_RECURRING
+                    }
+                    onOffers(details, offers)
                 } else billingError(result)
             }
         }

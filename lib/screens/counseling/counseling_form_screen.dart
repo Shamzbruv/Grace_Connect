@@ -85,7 +85,6 @@ class _CounselingFormScreenState extends State<CounselingFormScreen> {
       appBar: AppBar(
         title: Text('New Request',
             style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.indigo,
       ),
       body: _isLoading
           ? const AppLoader()
@@ -181,7 +180,6 @@ class _CounselingFormScreenState extends State<CounselingFormScreen> {
                       child: ElevatedButton(
                         onPressed: _submitRequest,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.indigo,
                         ),
                         child: Text(
                           'Submit Confidential Request',

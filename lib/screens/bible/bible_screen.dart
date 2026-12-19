@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_colors.dart';
+import 'reading_style.dart';
 import '../../models/bible_data.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'bible_reader_screen.dart';
@@ -57,20 +57,23 @@ class _BibleScreenState extends State<BibleScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final style = ReadingStyle(context);
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: style.paper,
       appBar: AppBar(
+        backgroundColor: style.paper,
+        foregroundColor: style.ink,
         title: Text('Holy Bible',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+            style: GoogleFonts.lora(
+                fontWeight: FontWeight.w600, color: style.ink)),
         centerTitle: true,
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: AppColors.gold,
+          indicatorColor: style.accent,
           indicatorWeight: 3,
-          labelColor: isDark ? Colors.white : AppColors.primary,
-          unselectedLabelColor: Colors.grey,
+          labelColor: style.ink,
+          unselectedLabelColor: style.muted,
           labelStyle:
               GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
           tabs: const [
@@ -91,8 +94,7 @@ class _BibleScreenState extends State<BibleScreen>
                 hintText: 'Search books...',
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
-                fillColor:
-                    isDark ? colorScheme.surfaceContainerHighest : Colors.white,
+                fillColor: style.tile,
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 border: OutlineInputBorder(
@@ -133,7 +135,7 @@ class _BibleScreenState extends State<BibleScreen>
         ],
       ),
       bottomNavigationBar: NavigationBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: style.paper,
         elevation: 0,
         selectedIndex: 0,
         onDestinationSelected: (index) {

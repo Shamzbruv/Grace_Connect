@@ -972,7 +972,7 @@ class _EventsScreenState extends State<EventsScreen> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    _EventWeekStrip(
+                                    EventWeekStrip(
                                       start: _visibleWeek,
                                       selectedDay: _selectedEventDate,
                                       events: events,
@@ -1049,7 +1049,7 @@ class _EventsScreenState extends State<EventsScreen> {
                               final canManageEvent =
                                   _canManageEvent(event, roleProvider);
 
-                              return _EventCard(
+                              return EventCard(
                                 event: event,
                                 featured: index == 1,
                                 viewerChurchId: _churchId ?? '',
@@ -1262,8 +1262,9 @@ class _EventScopeSelector extends StatelessWidget {
   }
 }
 
-class _EventWeekStrip extends StatelessWidget {
-  const _EventWeekStrip({
+class EventWeekStrip extends StatelessWidget {
+  const EventWeekStrip({
+    super.key,
     required this.start,
     required this.selectedDay,
     required this.events,
@@ -1317,69 +1318,86 @@ class _EventWeekStrip extends StatelessWidget {
                 ),
               ],
             ),
-            Row(
-              children: [
-                for (final day in days)
-                  Expanded(
-                    child: Tooltip(
-                      message: DateFormat.yMMMMEEEEd().format(day),
-                      child: Semantics(
-                        selected: DateUtils.isSameDay(day, selectedDay),
-                        child: InkWell(
-                          onTap: () => onDaySelected(day),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 5),
-                            child: Column(
-                              children: [
-                                Text(
-                                    DateFormat.E().format(day).characters.first,
-                                    style: theme.textTheme.labelSmall),
-                                const SizedBox(height: 3),
-                                Container(
-                                  alignment: Alignment.center,
-                                  constraints:
-                                      const BoxConstraints(minHeight: 30),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: DateUtils.isSameDay(day, selectedDay)
-                                        ? colors.primary
-                                        : DateUtils.isSameDay(day, today)
-                                            ? colors.secondaryContainer
-                                            : null,
-                                  ),
-                                  child: Text(
-                                    day.day.toString(),
-                                    style:
-                                        theme.textTheme.labelMedium?.copyWith(
+            LayoutBuilder(builder: (context, box) {
+              final target = (MediaQuery.textScalerOf(context).scale(12) * 2.6)
+                  .clamp(48.0, 112.0);
+              final columns = box.maxWidth >= 7 * target
+                  ? 7
+                  : (box.maxWidth / target).floor().clamp(1, 4);
+              return Wrap(
+                alignment: WrapAlignment.center,
+                runSpacing: 4,
+                children: [
+                  for (final day in days)
+                    SizedBox(
+                      width: box.maxWidth / columns,
+                      child: Tooltip(
+                        message: DateFormat.yMMMMEEEEd().format(day),
+                        child: Semantics(
+                          selected: DateUtils.isSameDay(day, selectedDay),
+                          child: InkWell(
+                            onTap: () => onDaySelected(day),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Column(
+                                children: [
+                                  Text(
+                                      DateFormat.E()
+                                          .format(day)
+                                          .characters
+                                          .first,
+                                      style: theme.textTheme.labelSmall),
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    alignment: Alignment.center,
+                                    constraints: BoxConstraints(
+                                        minHeight:
+                                            MediaQuery.textScalerOf(context)
+                                                    .scale(14) +
+                                                16),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
                                       color:
                                           DateUtils.isSameDay(day, selectedDay)
-                                              ? colors.onPrimary
-                                              : colors.onSurface,
-                                      fontWeight: FontWeight.w700,
+                                              ? colors.primary
+                                              : DateUtils.isSameDay(day, today)
+                                                  ? colors.secondaryContainer
+                                                  : null,
+                                    ),
+                                    child: Text(
+                                      day.day.toString(),
+                                      style:
+                                          theme.textTheme.labelMedium?.copyWith(
+                                        color: DateUtils.isSameDay(
+                                                day, selectedDay)
+                                            ? colors.onPrimary
+                                            : colors.onSurface,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 3),
-                                Container(
-                                  width: 4,
-                                  height: 4,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: eventDays.contains(day)
-                                        ? colors.secondary
-                                        : null,
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    width: 4,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: eventDays.contains(day)
+                                          ? colors.secondary
+                                          : null,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              );
+            }),
           ],
         ),
       ),
@@ -1473,8 +1491,9 @@ class _PickerTile extends StatelessWidget {
 
 enum _EventAction { edit, delete }
 
-class _EventCard extends StatelessWidget {
-  const _EventCard({
+class EventCard extends StatelessWidget {
+  const EventCard({
+    super.key,
     required this.event,
     this.featured = false,
     required this.viewerChurchId,

@@ -95,7 +95,6 @@ class _RemoteAttendanceScreenState extends State<RemoteAttendanceScreen> {
       appBar: AppBar(
         title: Text('Remote Check-In',
             style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.indigo,
       ),
       body: _isLoading
           ? const AppLoader()
@@ -230,7 +229,6 @@ class _RemoteAttendanceScreenState extends State<RemoteAttendanceScreen> {
                         icon: const Icon(Icons.check_circle_outline),
                         label: const Text('Check In Remotely'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.indigo,
                           textStyle: const TextStyle(
                               fontSize: 16, fontWeight: FontWeight.bold),
                         ),

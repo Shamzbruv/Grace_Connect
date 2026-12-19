@@ -68,6 +68,8 @@ class _FeedHubScreenState extends State<FeedHubScreen> {
   Widget build(BuildContext context) {
     final mode = _controller.value;
     return MenuPanelReveal(
+      onRevealChanged: (open) =>
+          open ? _controller.showReels() : _controller.showCommunity(),
       revealed: mode == PrimaryFeedMode.reelGrace,
       animate: widget.isActive,
       background: TutorialVisibility(

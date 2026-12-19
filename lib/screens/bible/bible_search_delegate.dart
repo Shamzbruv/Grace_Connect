@@ -1,3 +1,5 @@
+import 'reading_style.dart';
+import '../../preview_mode.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,6 +21,19 @@ import 'bible_reader_screen.dart';
 /// only pointing at where the answer lives.
 class BibleSearchDelegate extends SearchDelegate<void> {
   BibleSearchDelegate() : super(searchFieldLabel: 'Search a book or reference');
+
+  @override
+  ThemeData appBarTheme(BuildContext context) {
+    final style = ReadingStyle(context);
+    final theme = Theme.of(context);
+    return theme.copyWith(
+        scaffoldBackgroundColor: style.paper,
+        appBarTheme: theme.appBarTheme.copyWith(
+            backgroundColor: style.paper,
+            foregroundColor: style.ink,
+            elevation: 0,
+            scrolledUnderElevation: 0));
+  }
 
   @override
   List<Widget>? buildActions(BuildContext context) => [
@@ -50,7 +65,7 @@ class BibleSearchDelegate extends SearchDelegate<void> {
         query = example;
       },
       onSelected: (suggestion) {
-        Analytics.bibleSearchResultOpened();
+        if (!isLocalPreview) Analytics.bibleSearchResultOpened();
         HapticService.selection();
         final navigator = Navigator.of(context);
         close(context, null);

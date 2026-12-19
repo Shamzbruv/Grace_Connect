@@ -1,3 +1,4 @@
+import '../../theme/app_motion.dart';
 import 'package:flutter/material.dart';
 
 class AppButton extends StatelessWidget {
@@ -53,7 +54,7 @@ class AppButton extends StatelessWidget {
           Icon(icon, size: 20),
           const SizedBox(width: 8),
         ],
-        Text(text),
+        Flexible(child: Text(text, textAlign: TextAlign.center)),
       ],
     );
 
@@ -84,7 +85,7 @@ class AppButton extends StatelessWidget {
       );
     }
 
-    // Animate button press effect? Default material ripple is good, but we can add entrance animation.
+    if (onPressed != null && !isLoading) button = PressFeedback(child: button);
     return isFullWidth
         ? SizedBox(width: double.infinity, child: button)
         : button;

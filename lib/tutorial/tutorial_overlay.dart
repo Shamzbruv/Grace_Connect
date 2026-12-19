@@ -86,7 +86,7 @@ class TutorialOverlay extends StatelessWidget {
                           constraints: BoxConstraints(maxHeight: safe.height),
                           child: Material(
                             color: Theme.of(context).colorScheme.surface,
-                            elevation: 16,
+                            elevation: 5,
                             borderRadius: BorderRadius.circular(20),
                             clipBehavior: Clip.antiAlias,
                             child: SingleChildScrollView(

@@ -1,3 +1,4 @@
+import '../../preview_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -64,6 +65,8 @@ class _BibleSettingsScreenState extends State<BibleSettingsScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  itemHeight: null,
                   // ignore: deprecated_member_use
                   value: _translation,
                   decoration: const InputDecoration(
@@ -74,7 +77,8 @@ class _BibleSettingsScreenState extends State<BibleSettingsScreen> {
                       .map(
                         (entry) => DropdownMenuItem(
                           value: entry.key,
-                          child: Text(entry.value),
+                          child: Text(entry.value,
+                              maxLines: 2, overflow: TextOverflow.ellipsis),
                         ),
                       )
                       .toList(),
@@ -119,25 +123,27 @@ class _BibleSettingsScreenState extends State<BibleSettingsScreen> {
                       const Text('Use notification settings for devotionals.'),
                   value: _dailyReminder,
                   contentPadding: EdgeInsets.zero,
-                  onChanged: (value) async {
-                    if (value) {
-                      final allowed =
-                          await NotificationService().ensurePushPermission();
-                      if (!allowed) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Notifications were not enabled on this device.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                    }
-                    setState(() => _dailyReminder = value);
-                    _saveSetting('notify_devotionals', value);
-                  },
+                  onChanged: isLocalPreview
+                      ? null
+                      : (value) async {
+                          if (value) {
+                            final allowed = await NotificationService()
+                                .ensurePushPermission();
+                            if (!allowed) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Notifications were not enabled on this device.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                          }
+                          setState(() => _dailyReminder = value);
+                          _saveSetting('notify_devotionals', value);
+                        },
                 ),
                 const Divider(height: 36),
                 ListTile(

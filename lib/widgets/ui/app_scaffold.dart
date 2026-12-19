@@ -64,10 +64,16 @@ class AppScaffold extends StatelessWidget {
               toolbarHeight: appBarHeight,
               bottom: appBarBottom,
               title: tutorialId == null
-                  ? Text(title!, style: appBarTitleStyle)
+                  ? Text(title!,
+                      style: appBarTitleStyle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis)
                   : TutorialAnchor(
                       id: '$tutorialId.overview',
-                      child: Text(title!, style: appBarTitleStyle)),
+                      child: Text(title!,
+                          style: appBarTitleStyle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis)),
               actions: actions,
               backgroundColor: withBackground ? Colors.transparent : null,
               elevation: withBackground ? 0 : null,

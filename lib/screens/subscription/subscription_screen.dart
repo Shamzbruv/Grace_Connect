@@ -458,7 +458,7 @@ class _SubscriptionBody extends StatelessWidget {
                     width: tileWidth,
                     icon: Icons.account_balance_wallet_outlined,
                     accent: AppColors.secondary,
-                    label: 'Monthly plan',
+                    label: fromPlay ? 'Billing provider' : 'Monthly reference',
                     value: fromPlay
                         ? 'Google Play'
                         : subscription?.monthlyUsd != null
@@ -1112,7 +1112,7 @@ class _BillingDisclosure extends StatelessWidget {
     final cancellationDate = subscription?.cancellationEffectiveAt;
     final fromPlay = subscription?.source == 'google_play';
     final monthlyPrice = fromPlay
-        ? 'Monthly through Google Play'
+        ? 'See your plan in Google Play'
         : subscription == null
         ? tier.customQuote
               ? 'Monthly · no amount recorded (reference tier)'
@@ -1146,8 +1146,8 @@ class _BillingDisclosure extends StatelessWidget {
                 : 'Off',
           ),
           const _DisclosureRow(
-            label: 'Trials / manual grants',
-            value: 'Never auto-convert to a paid subscription',
+            label: 'Church trials and manual grants',
+            value: 'Do not auto-convert. Google Play trials renew on the selected plan unless cancelled.',
           ),
           _DisclosureRow(
             label: 'Current access through',

@@ -124,7 +124,6 @@ class _StudyPartnerScreenState extends State<StudyPartnerScreen>
       appBar: AppBar(
         title: Text('Study Partners',
             style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.indigo,
         automaticallyImplyLeading: false,
         bottom: TabBar(
           controller: _tabController,
@@ -146,7 +145,6 @@ class _StudyPartnerScreenState extends State<StudyPartnerScreen>
         onPressed: _showCreateRequestDialog,
         icon: const Icon(Icons.add),
         label: const Text('Find Partner'),
-        backgroundColor: Colors.indigo,
       ),
     );
   }

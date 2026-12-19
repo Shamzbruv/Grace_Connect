@@ -23,7 +23,7 @@ class GooglePlaySubscriptionPanel extends StatefulWidget {
 class _GooglePlaySubscriptionPanelState
     extends State<GooglePlaySubscriptionPanel> {
   final _billing = GooglePlayChurchBilling();
-  late Future<({String productId, String basePlanId, String price})?> _catalog;
+  late Future<PlayCatalog?> _catalog;
   bool _busy = false;
 
   @override
@@ -58,6 +58,9 @@ class _GooglePlaySubscriptionPanelState
         case 'verified':
           _message('Google Play purchase synced.');
           await widget.onRefresh();
+        case 'testVerified':
+          _message('Test purchase synced. Your church access is unchanged.');
+          await widget.onRefresh();
         case 'pending':
           _message('Google Play is still processing your payment.');
         case 'unmatched':
@@ -83,6 +86,7 @@ class _GooglePlaySubscriptionPanelState
       }
     } on PlatformException catch (error) {
       if (mounted) {
+        if (error.code == 'offer_changed') setState(_loadCatalog);
         _message(error.message ?? 'Google Play checkout is unavailable.');
       }
     } catch (_) {
@@ -104,15 +108,12 @@ class _GooglePlaySubscriptionPanelState
   Widget build(BuildContext context) {
     final subscription = widget.management.subscription;
     final fromPlay = subscription?.source == 'google_play';
-    return FutureBuilder<
-      ({String productId, String basePlanId, String price})?
-    >(
+    return FutureBuilder<PlayCatalog?>(
       future: _catalog,
       builder: (context, snapshot) {
         final offer = snapshot.data;
-        final canStart =
-            offer != null &&
-            subscription?.isCurrentlyActive != true &&
+        final canStart = offer != null &&
+            (subscription?.isCurrentlyActive != true || offer.trialBypass) &&
             (!fromPlay || subscription?.autoRenews != true);
         if (!fromPlay && offer == null) {
           if (snapshot.hasError ||
@@ -155,23 +156,26 @@ class _GooglePlaySubscriptionPanelState
                 ),
                 const SizedBox(height: 8),
                 if (offer != null && canStart) ...[
-                  Text(
-                    '${offer.price} per month for ${widget.management.calculatedTier.label}.',
-                  ),
-                  const Text('Renews monthly until cancelled in Google Play.'),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _process(
-                            () => _billing.subscribe(
-                              churchId: widget.management.churchId,
-                              productId: offer.productId,
-                              basePlanId: offer.basePlanId,
-                            ),
-                          ),
-                    child: const Text('Subscribe with Google Play'),
-                  ),
+                  if (offer.testMode)
+                    const Text(
+                        'Test mode only. Use a Google Play license tester and a test card. Cancel if a real payment method appears. Your existing access will not change.'),
+                  Text(widget.management.calculatedTier.label),
+                  for (final plan in offer.plans)
+                    PlayPlanButton(
+                      plan: plan,
+                      testing: offer.testMode,
+                      onPressed: _busy
+                          ? null
+                          : () => _process(
+                                () => _billing.subscribe(
+                                  churchId: widget.management.churchId,
+                                  catalog: offer,
+                                  plan: plan,
+                                ),
+                              ),
+                    ),
+                  const Text(
+                      'Renews automatically at the price shown unless cancelled in Google Play.'),
                 ],
                 if (fromPlay)
                   OutlinedButton(
@@ -200,6 +204,41 @@ class _GooglePlaySubscriptionPanelState
           ),
         );
       },
+    );
+  }
+}
+
+class PlayPlanButton extends StatelessWidget {
+  const PlayPlanButton(
+      {super.key,
+      required this.plan,
+      required this.testing,
+      required this.onPressed});
+  final PlayPlan plan;
+  final bool testing;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, interval) = switch (plan.basePlanId) {
+      'annual' => ('Annual', 'each year'),
+      'quarterly' => ('Quarterly', 'every 3 months'),
+      'monthly' => ('Monthly', 'each month'),
+      _ => throw ArgumentError.value(plan.basePlanId),
+    };
+    final trial = plan.offerId == 'one-month-free';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+            '${trial ? "First month free, then " : ""}${plan.price} $interval'),
+        FilledButton(
+          onPressed: onPressed,
+          child: Text(testing
+              ? 'Test $label in Google Play'
+              : 'Choose $label in Google Play'),
+        ),
+      ]),
     );
   }
 }

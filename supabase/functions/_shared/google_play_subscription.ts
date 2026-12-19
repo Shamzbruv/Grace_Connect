@@ -1,11 +1,45 @@
 export const playPackage = "love.graceconnect";
-export const playBasePlan = "monthly";
+export const testChurchId = "church_ebe10d6cacb74f7e8ca7f378f4b3b319";
+export const trialOfferId = "one-month-free";
+const tiers = [
+  "tier_0_50",
+  "tier_51_100",
+  "tier_101_150",
+  "tier_151_200",
+  "tier_201_300",
+  "tier_301_400",
+  "tier_401_500",
+  "tier_501_700",
+  "tier_701_900",
+  "tier_901_1000",
+];
 
 export function playProduct(tier: unknown): string | null {
-  if (typeof tier !== "string" || !/^tier_\d{1,4}_\d{1,4}$/.test(tier)) {
-    return null;
-  }
-  return "grace_connect_" + tier;
+  return typeof tier === "string" && tiers.includes(tier)
+    ? "grace_connect_" + tier
+    : null;
+}
+
+export function playPlans(tier: unknown): string[] {
+  if (typeof tier !== "string" || !playProduct(tier)) return [];
+  return tiers.indexOf(tier) < 5
+    ? ["monthly", "quarterly", "annual"]
+    : ["monthly", "quarterly"];
+}
+
+export function validSelection(tier: unknown, plan: unknown, offer: unknown) {
+  return typeof plan === "string" && playPlans(tier).includes(plan) &&
+    (offer === null || offer === trialOfferId);
+}
+
+export function allowedPurchase(
+  mode: string,
+  testChurch: string | undefined,
+  testPurchase: boolean,
+) {
+  return mode === "test"
+    ? testPurchase && testChurch === testChurchId
+    : mode === "production" && !testPurchase;
 }
 
 type PlayPurchase = {
@@ -23,7 +57,7 @@ type PlayPurchase = {
     expiryTime?: string;
     latestSuccessfulOrderId?: string;
     autoRenewingPlan?: { autoRenewEnabled?: boolean };
-    offerDetails?: { basePlanId?: string };
+    offerDetails?: { basePlanId?: string; offerId?: string };
   }[];
 };
 
@@ -32,11 +66,17 @@ function date(value?: string): string | null {
 }
 
 export function interpretPlayPurchase(purchase: PlayPurchase, now: number) {
-  // Grace Connect sells one auto-renewing monthly product per checkout.
+  // Only one recurring line may be bound to a checkout.
   const item = purchase.lineItems?.[0];
+  const basePlanId = item?.offerDetails?.basePlanId;
+  const offerId = item?.offerDetails?.offerId ?? null;
+  const tier = item?.productId?.startsWith("grace_connect_")
+    ? item.productId.slice("grace_connect_".length)
+    : null;
   if (
     purchase.lineItems?.length !== 1 || !item?.productId ||
-    !item.autoRenewingPlan || item.offerDetails?.basePlanId !== playBasePlan
+    !item.autoRenewingPlan || !basePlanId ||
+    !validSelection(tier, basePlanId, offerId)
   ) return null;
 
   const end = date(item.expiryTime);
@@ -73,6 +113,8 @@ export function interpretPlayPurchase(purchase: PlayPurchase, now: number) {
     state,
     googleState,
     product: item.productId,
+    basePlanId,
+    offerId,
     start: date(purchase.startTime),
     end,
     order: item.latestSuccessfulOrderId ?? null,
@@ -89,4 +131,63 @@ export function interpretPlayPurchase(purchase: PlayPurchase, now: number) {
     accountId:
       purchase.externalAccountIdentifiers?.obfuscatedExternalAccountId ?? null,
   };
+}
+
+type SubscriptionDraft = {
+  productId: string;
+  basePlans: {
+    basePlanId: string;
+    state: string;
+    autoRenewingBasePlanType?: { billingPeriodDuration: string };
+  }[];
+};
+type OfferDraft = {
+  productId: string;
+  basePlanId: string;
+  offerId: string;
+  state: string;
+  targeting?: { acquisitionRule?: unknown };
+  phases: {
+    duration: string;
+    recurrenceCount: number;
+    regionalConfigs: { free?: unknown }[];
+  }[];
+};
+
+// Read-only diagnostics for authenticated RTDN test messages only.
+export function checkPlayDrafts(
+  products: SubscriptionDraft[],
+  offers: OfferDraft[],
+) {
+  const periods = new Map([["monthly", "P1M"], ["quarterly", "P3M"], [
+    "annual",
+    "P1Y",
+  ]]);
+  let plans = 0, trials = 0;
+  for (const tier of tiers) {
+    const product = products.find((p) => p.productId === playProduct(tier));
+    if (!product) continue;
+    for (const id of playPlans(tier)) {
+      const plan = product.basePlans.find((p) => p.basePlanId === id);
+      if (
+        plan?.state !== "DRAFT" ||
+        plan.autoRenewingBasePlanType?.billingPeriodDuration !== periods.get(id)
+      ) continue;
+      plans++;
+      const offer = offers.find((o) =>
+        o.productId === product.productId && o.basePlanId === id &&
+        o.offerId === trialOfferId
+      );
+      const phase = offer?.phases?.[0];
+      if (
+        offer?.state === "DRAFT" && offer.targeting?.acquisitionRule &&
+        offer.phases.length === 1 && phase?.duration === "P1M" &&
+        phase.recurrenceCount === 1 &&
+        phase.regionalConfigs.length > 0 && phase.regionalConfigs.every((r) =>
+          r.free != null
+        )
+      ) trials++;
+    }
+  }
+  return { plans, trials };
 }

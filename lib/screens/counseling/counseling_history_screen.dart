@@ -62,7 +62,6 @@ class CounselingHistoryScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text('My Requests',
             style: GoogleFonts.poppins(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.indigo,
       ),
       body: StreamBuilder<List<CounselingRequest>>(
         stream: CounselingService().getMyRequests(userIdx),

@@ -1,7 +1,12 @@
 import { deepStrictEqual as assertEquals } from "node:assert/strict";
 import {
+  allowedPurchase,
+  checkPlayDrafts,
   interpretPlayPurchase,
+  playPlans,
   playProduct,
+  testChurchId,
+  validSelection,
 } from "./google_play_subscription.ts";
 
 const now = Date.parse("2026-12-09T12:00:00Z");
@@ -68,9 +73,90 @@ Deno.test("Play verifies a monthly recurring line and preserves trusted checkout
       ...purchase,
       lineItems: [{
         ...purchase.lineItems[0],
-        offerDetails: { basePlanId: "annual" },
+        offerDetails: { basePlanId: "weekly" },
       }],
     }, now),
     null,
   );
+});
+
+Deno.test("All 25 allowed plans support an eligible one-month offer and base renewal", () => {
+  const tiers = [
+    "0_50",
+    "51_100",
+    "101_150",
+    "151_200",
+    "201_300",
+    "301_400",
+    "401_500",
+    "501_700",
+    "701_900",
+    "901_1000",
+  ];
+  const products = tiers.map((range, index) => {
+    const tier = "tier_" + range;
+    const productId = "grace_connect_" + tier;
+    const ids = index < 5
+      ? ["monthly", "quarterly", "annual"]
+      : ["monthly", "quarterly"];
+    assertEquals(playPlans(tier), ids);
+    assertEquals(validSelection(tier, "annual", "one-month-free"), index < 5);
+    const basePlans = ids.map((basePlanId) => {
+      for (const offerId of [undefined, "one-month-free", "other"]) {
+        const line = {
+          ...purchase.lineItems[0],
+          productId,
+          offerDetails: { basePlanId, offerId },
+        };
+        const parsed = interpretPlayPurchase(
+          { ...purchase, lineItems: [line] },
+          now,
+        );
+        assertEquals(
+          parsed?.basePlanId,
+          offerId === "other" ? undefined : basePlanId,
+        );
+        if (parsed) assertEquals(parsed.offerId, offerId ?? null);
+      }
+      return {
+        basePlanId,
+        state: "DRAFT",
+        autoRenewingBasePlanType: {
+          billingPeriodDuration: basePlanId === "monthly"
+            ? "P1M"
+            : basePlanId === "annual"
+            ? "P1Y"
+            : "P3M",
+        },
+      };
+    });
+    return { productId, basePlans };
+  });
+  const offers = products.flatMap((p) =>
+    p.basePlans.map((b) => ({
+      productId: p.productId,
+      basePlanId: b.basePlanId,
+      offerId: "one-month-free",
+      state: "DRAFT",
+      targeting: { acquisitionRule: {} },
+      phases: [{
+        duration: "P1M",
+        recurrenceCount: 1,
+        regionalConfigs: [{ free: {} }],
+      }],
+    }))
+  );
+  assertEquals(checkPlayDrafts(products, offers), { plans: 25, trials: 25 });
+  offers[1].phases[0].duration = "P1W";
+  assertEquals(checkPlayDrafts(products, offers), { plans: 25, trials: 24 });
+  assertEquals(playProduct("tier_1_99"), null);
+  assertEquals(playPlans("enterprise_1001_plus"), []);
+});
+Deno.test("License purchases and live purchases cannot cross modes", () => {
+  assertEquals(allowedPurchase("test", testChurchId, true), true);
+  assertEquals(allowedPurchase("test", testChurchId, false), false);
+  assertEquals(allowedPurchase("test", "other", true), false);
+  assertEquals(allowedPurchase("test", undefined, true), false);
+  assertEquals(allowedPurchase("production", testChurchId, true), false);
+  assertEquals(allowedPurchase("production", undefined, false), true);
 });

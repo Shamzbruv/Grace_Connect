@@ -1,3 +1,4 @@
+import '../preview_mode.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,6 +59,10 @@ class BibleService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final preferredTranslation = prefs.getString('bible_translation') ?? 'web';
+    if (isLocalPreview && isChapter && preferredTranslation == 'web') {
+      final offline = _localChapterFallback(reference);
+      if (offline != null) return offline;
+    }
     final translations = <String>[
       preferredTranslation,
       if (preferredTranslation != 'web') 'web',

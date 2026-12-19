@@ -4,7 +4,15 @@ Android churches subscribe through Google Play. Churches signing in on the Grace
 
 ## Play Console catalogue
 
-Use application ID `love.graceconnect`. Each subscription uses an auto-renewing monthly base plan with ID `monthly`. Configure the storefronts where the app is distributed. The app displays the localized price returned by Google Play. Use the existing published tiers as USD reference prices.
+Use application ID `love.graceconnect`. Google Play supplies the localized recurring price. Monthly USD amounts below are reference prices only. Do not derive quarterly or annual charges from them.
+
+| Base plan | Recurring period | Active members | Plan count |
+| --- | --- | --- | --- |
+| `monthly` | `P1M` | 0–1,000 | 10 |
+| `quarterly` | `P3M` | 0–1,000 | 10 |
+| `annual` | `P1Y` | 0–300 | 5 |
+
+Each base plan has a `one-month-free` acquisition offer with a single zero-price `P1M` phase, then the recurring price. The Android app uses the eligible offers returned for the signed-in Play account. It rechecks the selected price and offer before opening checkout. If the free offer disappears, refresh the choices and ask the tester to select again. A paid option must never silently replace a selected trial.
 
 | Active members | Subscription product ID | Monthly USD |
 | --- | --- | ---: |
@@ -19,7 +27,7 @@ Use application ID `love.graceconnect`. Each subscription uses an auto-renewing 
 | 701–900 | `grace_connect_tier_701_900` | 153 |
 | 901–1,000 | `grace_connect_tier_901_1000` | 170 |
 
-Churches with more than 1,000 members receive a custom quote. The in-app flow uses the standard monthly base plan. Rejoining after expiry starts from the church subscription screen so the new purchase can be attributed to the correct church.
+Churches with more than 1,000 members receive a custom quote. Rejoining after expiry starts from the church subscription screen so the new purchase can be attributed to the correct church.
 
 ## Server configuration
 
@@ -34,20 +42,23 @@ Apply the database migration before deploying `google-play-church-billing`. Enab
 | `PLAY_BILLING_TEST_CHURCH_ID` | Approved test church ID |
 | `PLAY_BILLING_MODE` | `test` during internal verification, then `production` |
 
-The app receives the purchase token from Google Play. The server re-reads the purchase from Google, matches it against the original church checkout, and acknowledges an eligible transaction after recording the entitlement. Google notifications re-read that same purchase on changes to renewal, cancellation, hold, or expiry.
+The December 2026 test deployment uses migration `20261213230840_isolate_google_play_test_checkouts`. The test church secret must match the Bull Bay NTCOG identifier pinned in the billing function and database. Only an authorized church leader may start checkout for the server-calculated tier. Test checkout permits the existing church trial, with no changes to production access. Real purchases are rejected in test mode. The ordinary production checkout remains monthly and has no bypass.
+
+Google Play license tests are recorded only in `private.google_play_test_checkouts`. This table is outside the live subscription, payment and reporting paths. The service matches the church, account, checkout, exact product, base plan and offer. Renewals and expiry update only the isolated record. No test grants, extends or revokes church access on Android or web. Verify test settlement in the private table and confirm the original trial on both clients. The trial alone cannot prove purchase success.
+
+An authenticated RTDN test message in test mode runs a read-only draft catalog check. Inspect the function logs for the matching test notification and counts of plans and free offers. This does not validate a Play transaction.
+
+The app receives the purchase token from Google Play. The server re-reads the purchase from Google, matches it against the original church checkout, and acknowledges an eligible transaction after recording the result in the appropriate billing path. Google notifications re-read that same purchase on changes to renewal, cancellation, hold, or expiry.
 
 ## Internal test
 
-Play Console already has version code 42 (version 2.0.0). Use version code 43
-for the billing test and sign the release with the app's registered upload
-keystore. Load the usual signing and Android Maps settings locally, then run:
+All 25 plans and 25 offers are drafts. Drafts cannot be exercised in Play checkout. Leave them inactive pending separate authorization. The existing signed build 43 predates the new checkout and does not contain these Android changes. A new internal build is needed for device testing.
 
-```sh
-flutter pub get
-flutter build appbundle --release
-```
+When testing is separately authorized and eligible plans are available, use a license tester on the internal track. A Play trial alone does not guarantee a no-charge test. Cancel if Google Play does not explicitly show a test payment method. Never use a real payment method. Check the exact trial, localized renewal price and interval before starting. Verify the isolated test state, restore, renewal, cancellation, expiry, and the unchanged church trial on Android and web.
 
-Upload `build/app/outputs/bundle/release/app-release.aab` to the
-**Grace Connect – Google Play Billing test (43)** internal-testing draft.
+## Verification on December 13, 2026
 
-Add the tester to both the internal track and Play's license testers list. Use a Google Play test payment method from the Android build signed for `love.graceconnect`. Check the localized price, initial access on web and Android, restore, accelerated renewal, cancellation with time remaining, expiry, and Fygaro checkout availability after the Play subscription ends. Publish only after the first Play purchase and notification are verified for the intended church.
+- The original Play Console test reached Supabase at 22:56:25 UTC. Following deployment, a separate authenticated Pub/Sub test reached function version 4 at 23:11:39 UTC. The function returned HTTP 200 and its read-only Publisher API check reported 25 draft plans and 25 matching free trial offers. The deployed function rejected unsigned checkout and notification requests with HTTP 401.
+- The deployed SQL rules accepted all 25 plan and trial combinations. They rejected unknown offers, weekly billing and annual plans beyond 300 members. Both service functions are restricted to the service role for API callers, and row-level security is enabled on the private table.
+- The pre-deployment and post-deployment digests of all live subscription rows matched. Bull Bay had 15 active members and retained its trial through December 31, 2026. No test checkout, purchase or billing event was recorded.
+- Local checks passed for the Kotlin billing bridge, targeted Dart analysis, 2 Flutter checkout tests, 26 isolated database tests and 71 shared Edge Function tests. A mocked endpoint test covered the trial bypass, wrong church, plan, offer and mode. No Play transaction, acknowledgement or device purchase was attempted.

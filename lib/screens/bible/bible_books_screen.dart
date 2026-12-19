@@ -1,3 +1,6 @@
+import '../../preview_mode.dart';
+import 'reading_style.dart';
+import '../../theme/app_motion.dart';
 import 'package:grace_connect/tutorial/tutorial_anchor.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -30,18 +33,28 @@ class _BibleBooksScreenState extends State<BibleBooksScreen> {
   @override
   void initState() {
     super.initState();
-    _streakFuture = BibleStreakService().currentStatus();
+    _streakFuture = isLocalPreview
+        ? Future.value(const BibleStreakStatus(count: 4, completedToday: true))
+        : BibleStreakService().currentStatus();
     _actionAvailabilityFuture = _loadActionAvailability();
   }
 
   void _refreshStreak() {
     setState(() {
-      _streakFuture = BibleStreakService().currentStatus();
+      _streakFuture = isLocalPreview
+          ? Future.value(
+              const BibleStreakStatus(count: 4, completedToday: true))
+          : BibleStreakService().currentStatus();
       _actionAvailabilityFuture = _loadActionAvailability();
     });
   }
 
   Future<_BibleActionAvailability> _loadActionAvailability() async {
+    if (isLocalPreview) {
+      return const _BibleActionAvailability(
+          dailyWord: _ActionAvailabilityItem.available(true),
+          quiz: _ActionAvailabilityItem.available(true));
+    }
     final results = await Future.wait<_ActionAvailabilityItem>([
       _dailyWordAvailability(),
       _quizAvailability(),
@@ -130,7 +143,8 @@ class _BibleBooksScreenState extends State<BibleBooksScreen> {
     await showModalBottomSheet<void>(
       context: context,
       useSafeArea: true,
-      builder: (context) => Padding(
+      isScrollControlled: true,
+      builder: (context) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -188,6 +202,11 @@ class _BibleBooksScreenState extends State<BibleBooksScreen> {
   }
 
   Future<void> _showLeaderboard() async {
+    if (isLocalPreview) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Rankings are private in this preview.')));
+      return;
+    }
     var scope = RankingScope.church;
     final hasChurch =
         (context.read<UserRoleProvider>().userProfile?.churchId ?? '')
@@ -351,128 +370,230 @@ class _BibleBooksScreenState extends State<BibleBooksScreen> {
     );
   }
 
+  static final _books = [
+    for (final testament in ['Old', 'New'])
+      BibleData.allBooks.where((b) => b.testament == testament).toList(),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final oldTestament =
-        BibleData.allBooks.where((b) => b.testament == 'Old').toList();
-    final newTestament =
-        BibleData.allBooks.where((b) => b.testament == 'New').toList();
-
+    final style = ReadingStyle(context);
+    final theme = Theme.of(context);
+    final large = MediaQuery.textScalerOf(context).scale(14) > 19 ||
+        MediaQuery.sizeOf(context).width < 350;
     return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          leadingWidth: 52,
-          leading: FutureBuilder<_BibleActionAvailability>(
-            future: _actionAvailabilityFuture,
-            builder: (context, snapshot) {
-              return IconButton(
-                tooltip: 'Daily Bible Quiz',
-                onPressed: _openDailyQuiz,
-                icon: _ActionBadgeIcon(
-                  icon: Icons.psychology_alt_outlined,
-                  showBadge: snapshot.data?.quiz.showBadge == true,
+        animationDuration: AppMotion.duration(context, AppMotion.travel),
+        length: 2,
+        child: Scaffold(
+            backgroundColor: style.paper,
+            body: SafeArea(
+              bottom: false,
+              child: Center(
+                  child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: NestedScrollView(
+                  headerSliverBuilder: (context, scrolled) => [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(children: [
+                                Expanded(
+                                    child: Text('The Bible',
+                                            style: GoogleFonts.lora(
+                                                fontSize: large ? 26 : 32,
+                                                letterSpacing: -1,
+                                                color: style.ink,
+                                                fontWeight: FontWeight.w600))
+                                        .tutorial('bible.read')),
+                                IconButton(
+                                    tooltip: 'Bible streak leaderboard',
+                                    onPressed: _showLeaderboard,
+                                    icon: Icon(Icons.emoji_events_outlined,
+                                        color: style.accent)),
+                                FutureBuilder<BibleStreakStatus>(
+                                    future: _streakFuture,
+                                    builder: (context, snapshot) {
+                                      final status = snapshot.data ??
+                                          const BibleStreakStatus(
+                                              count: 0, completedToday: false);
+                                      return TextButton.icon(
+                                          style: TextButton.styleFrom(
+                                              foregroundColor: style.accent),
+                                          onPressed: () =>
+                                              _showStreakInfo(status),
+                                          icon: const Icon(Icons
+                                              .local_fire_department_outlined),
+                                          label: Text('${status.count}',
+                                              semanticsLabel:
+                                                  'Bible streak, ${status.count} days'));
+                                    }),
+                              ]),
+                              const SizedBox(height: 16),
+                              Material(
+                                  color: style.tile,
+                                  shape: StadiumBorder(
+                                      side: BorderSide(color: style.line)),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: ListTile(
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                              horizontal: 18),
+                                      minTileHeight: 50,
+                                      leading: Icon(Icons.search,
+                                          color: style.muted),
+                                      title: Text('Search scriptures',
+                                          style: theme.textTheme.bodyLarge
+                                              ?.copyWith(color: style.muted)),
+                                      onTap: () => showSearch(
+                                          context: context,
+                                          delegate:
+                                              BibleSearchDelegate()))).tutorial(
+                                  'bible.search'),
+                              const SizedBox(height: 8),
+                              FutureBuilder<_BibleActionAvailability>(
+                                  future: _actionAvailabilityFuture,
+                                  builder: (context, snapshot) {
+                                    Widget action(String label, IconData icon,
+                                            bool badge, VoidCallback onTap) =>
+                                        TextButton.icon(
+                                            style: TextButton.styleFrom(
+                                                foregroundColor: style.accent,
+                                                minimumSize:
+                                                    const Size(48, 48)),
+                                            onPressed: onTap,
+                                            icon: _ActionBadgeIcon(
+                                                icon: icon, showBadge: badge),
+                                            label: Text(label));
+                                    return Wrap(
+                                        alignment: WrapAlignment.spaceEvenly,
+                                        children: [
+                                          action(
+                                              'Daily Word',
+                                              Icons.wb_sunny_outlined,
+                                              snapshot.data?.dailyWord
+                                                      .showBadge ==
+                                                  true,
+                                              _openDailyWord),
+                                          action(
+                                                  'Bible Quiz',
+                                                  Icons.psychology_alt_outlined,
+                                                  snapshot.data?.quiz
+                                                          .showBadge ==
+                                                      true,
+                                                  _openDailyQuiz)
+                                              .tutorial('bible.quiz',
+                                                  enabled:
+                                                      widget.allowDailyQuiz),
+                                        ]);
+                                  }),
+                              const SizedBox(height: 10),
+                              DecoratedBox(
+                                  decoration: BoxDecoration(
+                                      color: style.muted.withValues(alpha: .09),
+                                      borderRadius: BorderRadius.circular(16)),
+                                  child: TabBar(
+                                      dividerColor: Colors.transparent,
+                                      indicatorSize: TabBarIndicatorSize.tab,
+                                      indicatorPadding: const EdgeInsets.all(4),
+                                      labelPadding: const EdgeInsets.symmetric(
+                                          horizontal: 4),
+                                      indicator: BoxDecoration(
+                                          color: style.tile,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          border:
+                                              Border.all(color: style.line)),
+                                      labelColor: style.ink,
+                                      unselectedLabelColor: style.muted,
+                                      tabs: [
+                                        for (final name in ['Old', 'New'])
+                                          Tab(
+                                              height: large
+                                                  ? MediaQuery.textScalerOf(
+                                                              context)
+                                                          .scale(32) +
+                                                      26
+                                                  : 52,
+                                              child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Text(
+                                                      '$name${large ? '\n' : ' '}Testament',
+                                                      semanticsLabel:
+                                                          '$name Testament',
+                                                      textAlign:
+                                                          TextAlign.center)))
+                                      ])),
+                            ],
+                          )),
+                    )
+                  ],
+                  body: TabBarView(children: [
+                    for (final books in _books) _buildBookList(books, style)
+                  ]),
                 ),
-              ).tutorial('bible.quiz', enabled: widget.allowDailyQuiz);
-            },
-          ),
-          titleSpacing: 4,
-          centerTitle: false,
-          title: Text(
-            'The Bible',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(fontWeight: FontWeight.bold),
-          ).tutorial('bible.read'),
-          backgroundColor: Colors.indigo,
-          actions: [
-            IconButton(
-              tooltip: 'Search scriptures',
-              onPressed: () => showSearch(
-                context: context,
-                delegate: BibleSearchDelegate(),
-              ),
-              icon: const Icon(Icons.search),
-            ).tutorial('bible.search'),
-            FutureBuilder<_BibleActionAvailability>(
-              future: _actionAvailabilityFuture,
-              builder: (context, snapshot) {
-                return IconButton(
-                  tooltip: 'Daily Word',
-                  onPressed: _openDailyWord,
-                  icon: _ActionBadgeIcon(
-                    icon: Icons.wb_sunny_outlined,
-                    showBadge: snapshot.data?.dailyWord.showBadge == true,
-                  ),
-                );
-              },
-            ),
-            IconButton(
-              tooltip: 'Bible streak leaderboard',
-              onPressed: _showLeaderboard,
-              icon: const Icon(Icons.emoji_events_outlined),
-            ),
-            FutureBuilder<BibleStreakStatus>(
-              future: _streakFuture,
-              builder: (context, snapshot) {
-                final status = snapshot.data ??
-                    const BibleStreakStatus(
-                      count: 0,
-                      completedToday: false,
-                    );
-                final streak = status.count;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: ActionChip(
-                    avatar: const Icon(Icons.local_fire_department, size: 18),
-                    label: Text('$streak'),
-                    tooltip:
-                        'Bible streak: $streak day${streak == 1 ? '' : 's'}',
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                    onPressed: () => _showStreakInfo(status),
-                  ),
-                );
-              },
-            ),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Old Testament'),
-              Tab(text: 'New Testament'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            _buildBookList(context, oldTestament),
-            _buildBookList(context, newTestament),
-          ],
-        ),
-      ),
-    );
+              )),
+            )));
   }
 
-  Widget _buildBookList(BuildContext context, List<BibleBook> books) {
-    return ListView.builder(
-      itemCount: books.length,
-      itemBuilder: (ctx, i) {
-        final book = books[i];
-        return ListTile(
-          title: Text(book.name,
-              style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => BibleChaptersScreen(book: book),
-              ),
-            ).then((_) => _refreshStreak());
-          },
-        );
-      },
-    );
+  Widget _buildBookList(List<BibleBook> books, ReadingStyle style) {
+    return RefreshIndicator(
+        onRefresh: () async {
+          _refreshStreak();
+          await Future.wait([_streakFuture, _actionAvailabilityFuture]);
+        },
+        child: ListView.builder(
+            key: PageStorageKey(books.first.testament),
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
+            physics: const AlwaysScrollableScrollPhysics(),
+            itemCount: books.length,
+            itemBuilder: (context, i) {
+              final book = books[i];
+              final group = i == 0 || books[i - 1].category != book.category;
+              return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (group)
+                      Padding(
+                          padding: const EdgeInsets.only(top: 18, bottom: 6),
+                          child: Text(book.category.toUpperCase(),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.7,
+                                      color: style.accent))),
+                    ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        minTileHeight: 64,
+                        title: Text(book.name,
+                            style: GoogleFonts.lora(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w500,
+                                color: style.ink)),
+                        trailing:
+                            Row(mainAxisSize: MainAxisSize.min, children: [
+                          Text('${book.chapters}',
+                              semanticsLabel: '${book.chapters} chapters',
+                              style: TextStyle(color: style.muted)),
+                          const SizedBox(width: 8),
+                          Icon(Icons.chevron_right,
+                              size: 19, color: style.muted)
+                        ]),
+                        onTap: () async {
+                          await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      BibleChaptersScreen(book: book)));
+                          if (mounted) _refreshStreak();
+                        }),
+                    Divider(height: 1, color: style.line),
+                  ]);
+            }));
   }
 }
 

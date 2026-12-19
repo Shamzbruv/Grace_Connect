@@ -7,6 +7,7 @@ import '../../access/app_feature.dart';
 import '../../models/user_profile.dart';
 import '../../logic/dashboard_resolver.dart';
 import '../../theme/app_theme.dart';
+import '../../theme/app_motion.dart';
 import '../../providers/user_role_provider.dart';
 import '../../widgets/app_bottom_menu.dart';
 import '../../widgets/main_tab_scope.dart';
@@ -27,13 +28,17 @@ class MainTabsScreen extends StatefulWidget {
   const MainTabsScreen({
     super.key,
     this.initialIndex = 2,
+    this.previewTab,
+    this.previewLinks,
     this.membershipLimited = false,
     this.limitedTitle,
     this.limitedMessage,
     this.showFindChurchAction = true,
   });
 
+  final Widget? previewLinks;
   final int initialIndex;
+  final Widget? Function(int index, FeedHubController feed)? previewTab;
   final bool membershipLimited;
   final String? limitedTitle;
   final String? limitedMessage;
@@ -56,7 +61,7 @@ class _MainTabsScreenState extends State<MainTabsScreen>
   late final PageController _pageController;
   late final AnimationController _menuArrival = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 310),
+    duration: AppMotion.travel,
     value: 1,
   );
   int? _arrivalIndex;
@@ -73,7 +78,7 @@ class _MainTabsScreenState extends State<MainTabsScreen>
     // Grace is on screen.
     _feedHub.addListener(_onFeedModeChanged);
     _pageController = PageController(initialPage: _currentIndex);
-    Analytics.appOpened();
+    if (widget.previewTab == null) Analytics.appOpened();
     _trackTab();
   }
 
@@ -91,17 +96,20 @@ class _MainTabsScreenState extends State<MainTabsScreen>
     if (_currentIndex == 0) _trackTab();
   }
 
-  void _trackTab() => Analytics.screenViewed(_currentIndex == 0
-      ? (_feedHub.value == PrimaryFeedMode.reelGrace
-          ? 'reel_grace'
-          : 'community_feed')
-      : const [
-          'community_feed',
-          'events',
-          'dashboard',
-          'bible',
-          'more'
-        ][_currentIndex]);
+  void _trackTab() {
+    if (widget.previewTab != null) return;
+    Analytics.screenViewed(_currentIndex == 0
+        ? (_feedHub.value == PrimaryFeedMode.reelGrace
+            ? 'reel_grace'
+            : 'community_feed')
+        : const [
+            'community_feed',
+            'events',
+            'dashboard',
+            'bible',
+            'more'
+          ][_currentIndex]);
+  }
 
   void _setTab(int index) {
     final access = _readAccess();
@@ -141,8 +149,8 @@ class _MainTabsScreenState extends State<MainTabsScreen>
     } else if (distance.abs() <= 1) {
       _pageController.animateToPage(
         index,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
+        duration: AppMotion.travel,
+        curve: AppMotion.curve,
       );
     } else {
       // Direct jumps keep unrelated intermediate tabs out of the animation.
@@ -155,22 +163,25 @@ class _MainTabsScreenState extends State<MainTabsScreen>
 
   void _selectTab(int index) {
     if (index == _currentIndex) return;
-    final leftFeed = _currentIndex == 0;
+
     setState(() => _currentIndex = index);
-    if (leftFeed) _feedHub.showCommunity();
+
     _trackTab();
   }
 
-  Widget _withMenuMotion(int index, Widget child) => MenuPageMotion(
-        key: ValueKey(index),
+  Widget _withMenuMotion(int index, Widget child) => RetainedTab(
+      key: ValueKey(index),
+      active: _currentIndex == index,
+      child: MenuPageMotion(
         controller: _pageController,
         index: index,
         arrival: _menuArrival,
         arrivalIndex: _arrivalIndex,
         arrivalDirection: _arrivalDirection,
-        child:
-            TutorialVisibility(visible: _currentIndex == index, child: child),
-      );
+        child: TutorialVisibility(
+            visible: _currentIndex == index,
+            child: widget.previewTab?.call(index, _feedHub) ?? child),
+      ));
 
   AppAccessContext? _readAccess() {
     try {
@@ -204,7 +215,7 @@ class _MainTabsScreenState extends State<MainTabsScreen>
         DashboardResolver.resolve(roles) == DashboardType.admin;
 
     return PopScope(
-      canPop: false,
+      canPop: widget.previewTab != null && Navigator.canPop(context),
       onPopInvokedWithResult: (didPop, result) {
         if (context.read<TutorialController?>()?.overlayVisible == true) return;
         if (didPop || _currentIndex == 0) return;
@@ -215,6 +226,8 @@ class _MainTabsScreenState extends State<MainTabsScreen>
           inTabShell: true,
           child: PageView(
             controller: _pageController,
+            pageSnapping: false,
+            physics: const GracePagePhysics(parent: ClampingScrollPhysics()),
             onPageChanged: (index) {
               final currentAccess = _readAccess();
               final feature = _primaryFeatures[index];
@@ -251,7 +264,9 @@ class _MainTabsScreenState extends State<MainTabsScreen>
               _withMenuMotion(
                   4,
                   TutorialScreenScope(
-                      screenId: 'more', child: _MoreTabScreen(access: access))),
+                      screenId: 'more',
+                      child: _MoreTabScreen(
+                          access: access, previewLinks: widget.previewLinks))),
             ],
           ),
         ),
@@ -276,7 +291,9 @@ class _MainTabsScreenState extends State<MainTabsScreen>
 }
 
 class _MoreTabScreen extends StatelessWidget {
+  final Widget? previewLinks;
   const _MoreTabScreen({
+    this.previewLinks,
     required this.access,
   });
 
@@ -505,6 +522,7 @@ class _MoreTabScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               children: [
+                if (previewLinks != null) previewLinks!,
                 if (profile != null) ...[
                   Card(
                     margin: EdgeInsets.zero,
@@ -540,19 +558,20 @@ class _MoreTabScreen extends StatelessWidget {
                   _buildSection(
                       context, 'Church management', managementActions),
                 _buildSection(context, 'Account', accountActions),
-                ListTile(
-                  leading: Icon(Icons.logout, color: theme.colorScheme.error),
-                  title: Text(
-                    'Sign out',
-                    style: TextStyle(color: theme.colorScheme.error),
+                if (previewLinks == null)
+                  ListTile(
+                    leading: Icon(Icons.logout, color: theme.colorScheme.error),
+                    title: Text(
+                      'Sign out',
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                    onTap: () async {
+                      await Supabase.instance.client.auth.signOut();
+                      if (!context.mounted) return;
+                      Navigator.of(context)
+                          .pushNamedAndRemoveUntil('/login', (route) => false);
+                    },
                   ),
-                  onTap: () async {
-                    await Supabase.instance.client.auth.signOut();
-                    if (!context.mounted) return;
-                    Navigator.of(context)
-                        .pushNamedAndRemoveUntil('/login', (route) => false);
-                  },
-                ),
               ],
             ),
           ),

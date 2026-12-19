@@ -12,10 +12,14 @@ import {
   serviceClient,
 } from "../_shared/grace.ts";
 import {
+  allowedPurchase,
+  checkPlayDrafts,
   interpretPlayPurchase,
-  playBasePlan,
   playPackage,
+  playPlans,
   playProduct,
+  testChurchId,
+  validSelection,
 } from "../_shared/google_play_subscription.ts";
 
 const tokenUrl = "https://oauth2.googleapis.com/token";
@@ -43,7 +47,8 @@ function config() {
   const testChurch = Deno.env.get("PLAY_BILLING_TEST_CHURCH_ID");
   if (
     (mode !== "test" && mode !== "production") || !credentials || !audience ||
-    !subscriber || !subscription || (mode === "test" && !testChurch)
+    !subscriber || !subscription ||
+    (mode === "test" && testChurch !== testChurchId)
   ) return null;
   const { client_email, private_key } = JSON.parse(credentials);
   if (typeof client_email !== "string" || typeof private_key !== "string") {
@@ -149,8 +154,10 @@ async function reconcile(
     observedAt.getTime(),
   );
   if (
-    !purchase || (purchase.test && !settings.testChurch) ||
-    (!purchase.test && settings.mode === "test")
+    !purchase ||
+    !allowedPurchase(settings.mode, settings.testChurch, purchase.test) ||
+    (settings.mode === "production" &&
+      (purchase.basePlanId !== "monthly" || purchase.offerId !== null))
   ) {
     if (actor) {
       throw new BillingError(
@@ -164,27 +171,37 @@ async function reconcile(
   const checkoutId = purchase.checkoutId && uuid.test(purchase.checkoutId)
     ? purchase.checkoutId
     : null;
-  const { data, error } = await serviceClient().rpc(
-    "apply_google_play_subscription_internal",
-    {
-      p_checkout_id: checkoutId,
-      p_account_id: purchase.accountId,
-      p_actor_id: actor,
-      p_token_hash: await sha256(token),
+  const common = {
+    p_checkout_id: checkoutId,
+    p_account_id: purchase.accountId,
+    p_actor_id: actor,
+    p_token_hash: await sha256(token),
+    p_product_id: purchase.product,
+    p_google_state: purchase.googleState,
+    p_access_state: purchase.state,
+    p_auto_renews: purchase.autoRenews,
+    p_end: purchase.end,
+    p_observed_at: observedAt.toISOString(),
+  };
+  const client = serviceClient();
+  // Test events, including renewals and expiry, never call the entitlement RPC.
+  const { data, error } = settings.mode === "test"
+    ? await client.rpc("apply_google_play_test_internal", {
+      ...common,
+      p_test_church_id: settings.testChurch,
+      p_is_test: purchase.test,
+      p_base_plan: purchase.basePlanId,
+      p_offer_id: purchase.offerId,
+    })
+    : await client.rpc("apply_google_play_subscription_internal", {
+      ...common,
       p_linked_token_hash: purchase.linkedToken
         ? await sha256(purchase.linkedToken)
         : null,
-      p_product_id: purchase.product,
-      p_google_state: purchase.googleState,
-      p_access_state: purchase.state,
-      p_auto_renews: purchase.autoRenews,
       p_start: purchase.start,
-      p_end: purchase.end,
       p_successful_order_id: purchase.order,
-      p_observed_at: observedAt.toISOString(),
-      p_test_church_id: purchase.test ? settings.testChurch : null,
-    },
-  );
+      p_test_church_id: null,
+    });
   if (error) {
     throw new BillingError(
       "Could not save the verified Google Play purchase. Please try again.",
@@ -265,6 +282,38 @@ async function receiveNotification(
     throw new BillingError("Invalid Google notification.", 400);
   }
   if (notification?.packageName !== playPackage) return;
+  if (notification.testNotification && !notification.subscriptionNotification) {
+    console.info("Verified Google Play RTDN test notification");
+    if (settings.mode === "test") {
+      // No token lookup, purchase acknowledgement or entitlement write.
+      try {
+        const headers = {
+          Authorization: "Bearer " + await publisherToken(settings),
+        };
+        const url =
+          "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" +
+          playPackage + "/subscriptions";
+        const [products, offers] = await Promise.all(
+          ["", "/-/basePlans/-/offers"].map(async (suffix) => {
+            const response = await fetch(url + suffix + "?pageSize=100", {
+              headers,
+              signal: AbortSignal.timeout(12000),
+            });
+            if (!response.ok) throw new Error("Play catalog read failed");
+            return response.json();
+          }),
+        );
+        const audit = checkPlayDrafts(
+          products.subscriptions ?? [],
+          offers.subscriptionOffers ?? [],
+        );
+        console.info("Play test catalog check", JSON.stringify(audit));
+      } catch {
+        console.error("Play test catalog check failed");
+      }
+    }
+    return;
+  }
   const purchaseToken = notification.subscriptionNotification?.purchaseToken;
   if (usableToken(purchaseToken)) {
     await reconcile(settings, purchaseToken, null);
@@ -313,7 +362,11 @@ Deno.serve(async (request) => {
         );
       }
       const state = await reconcile(settings, body.purchaseToken, user.id);
-      return jsonResponse({ ok: true, state });
+      return jsonResponse({
+        ok: true,
+        state,
+        testMode: settings.mode === "test",
+      });
     }
     if (body.action !== "catalog" && body.action !== "begin") {
       throw new BillingError("Unknown billing action.", 400);
@@ -342,25 +395,50 @@ Deno.serve(async (request) => {
     }
     const tier = church.calculatedTier?.tierCode;
     const productId = playProduct(tier);
+    const testMode = settings.mode === "test";
+    const trialBypass = testMode && church.churchId === testChurchId &&
+      church.subscription?.status === "trialing" &&
+      !church.subscription?.autoRenews &&
+      church.subscription?.provider !== "google_play";
     if (body.action === "catalog") {
-      return jsonResponse({ productId, basePlanId: playBasePlan });
+      return jsonResponse({
+        productId,
+        testMode,
+        trialBypass,
+        basePlanIds: testMode ? playPlans(tier) : ["monthly"],
+        // Preserve the existing production client's monthly contract.
+        ...(testMode ? {} : { basePlanId: "monthly" }),
+      });
     }
-    if (!productId || body.productId !== productId) {
+    const legacy = !testMode && body.basePlanId === undefined &&
+      body.testMode === undefined;
+    const plan = legacy ? "monthly" : body.basePlanId;
+    const offer = body.offerId ?? null;
+    if (
+      !productId || body.productId !== productId ||
+      (!legacy && body.testMode !== testMode) ||
+      !validSelection(tier, plan, offer) ||
+      (!testMode && (plan !== "monthly" || offer !== null))
+    ) {
       throw new BillingError(
         "Your church plan changed. Refresh the page and try again.",
         409,
       );
     }
     const accountId = await sha256("grace-connect-play:" + user.id);
-    const { data: checkout, error: startError } = await client.rpc(
-      "start_google_play_checkout_internal",
-      {
-        p_actor_id: user.id,
-        p_church_id: church.churchId,
-        p_tier_code: tier,
-        p_account_id: accountId,
-      },
-    );
+    const args = {
+      p_actor_id: user.id,
+      p_church_id: church.churchId,
+      p_tier_code: tier,
+      p_account_id: accountId,
+    };
+    const { data: checkout, error: startError } = testMode
+      ? await client.rpc("start_google_play_test_internal", {
+        ...args,
+        p_base_plan: plan,
+        p_offer_id: offer,
+      })
+      : await client.rpc("start_google_play_checkout_internal", args);
     if (startError) {
       const status = startError.code === "54000" ? 429 : 409;
       const message = startError.code === "23514" || status === 429
@@ -368,7 +446,13 @@ Deno.serve(async (request) => {
         : "Could not start checkout. Refresh your church subscription and try again.";
       throw new BillingError(message, status);
     }
-    return jsonResponse({ accountId, checkoutId: checkout.sessionId });
+    return jsonResponse({
+      accountId,
+      checkoutId: checkout.sessionId,
+      testMode,
+      basePlanId: plan,
+      offerId: offer,
+    });
   } catch (error) {
     if (error instanceof BillingError) {
       return jsonResponse({ error: error.message }, error.status);

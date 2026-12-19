@@ -1,3 +1,5 @@
+import '../../../preview_mode.dart';
+import '../../../theme/app_motion.dart';
 import 'package:grace_connect/tutorial/tutorial_anchor.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -45,7 +47,18 @@ class _MemberDashboardState extends State<MemberDashboard> {
     final identity = (profile?.uid ?? '', churchId);
     if (_identity == identity) return;
     _identity = identity;
-    _dailyWord = DailyMotivationService().fetchToday();
+    _dailyWord = isLocalPreview
+        ? Future.value(DailyMotivation(
+            id: 'sample',
+            publishDate: DateTime.now(),
+            createdAt: DateTime.now(),
+            title: 'A quiet place to rest',
+            message:
+                'Take a moment today to be still. Even in the middle of a busy day, there is room for peace.',
+            scriptureReference: 'Psalm 23:2',
+            status: 'published',
+            isPublished: true))
+        : DailyMotivationService().fetchToday();
     if (churchId.isEmpty) {
       _church = null;
       _schedules = null;
@@ -63,8 +76,9 @@ class _MemberDashboardState extends State<MemberDashboard> {
     final profile = context.watch<UserRoleProvider>().userProfile;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final firstName =
-        profile?.fullName.trim().split(RegExp(r'\s+')).first ?? '';
+    final firstName = isLocalPreview
+        ? "Eden"
+        : profile?.fullName.trim().split(RegExp(r'\s+')).first ?? '';
 
     return DashboardScaffold(
       title: 'Grace Connect',
@@ -93,7 +107,10 @@ class _MemberDashboardState extends State<MemberDashboard> {
                 Text(
                   firstName.isEmpty ? 'Welcome home.' : 'Welcome, $firstName.',
                   style: GoogleFonts.lora(
-                    fontSize: 34,
+                    fontSize: MediaQuery.sizeOf(context).width < 370 &&
+                            MediaQuery.textScalerOf(context).scale(34) > 50
+                        ? 26
+                        : 34,
                     height: 1.12,
                     letterSpacing: -1.35,
                     fontWeight: FontWeight.w500,
@@ -109,6 +126,17 @@ class _MemberDashboardState extends State<MemberDashboard> {
         const SizedBox(height: 17),
         LayoutBuilder(
           builder: (context, constraints) {
+            if (constraints.maxWidth <
+                MediaQuery.textScalerOf(context).scale(183)) {
+              return Column(children: [
+                for (final (icon, label, route) in _shortcuts)
+                  ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(icon),
+                      title: Text(label, style: theme.textTheme.labelLarge),
+                      onTap: () => Navigator.pushNamed(context, route)),
+              ]);
+            }
             final columns = constraints.maxWidth < 300 ||
                     MediaQuery.textScalerOf(context).scale(12) > 16
                 ? 2
@@ -255,6 +283,14 @@ class _MemberDashboardState extends State<MemberDashboard> {
   }
 
   Widget _buildNextService(BuildContext context, Church? church) {
+    if (isLocalPreview) {
+      return _NextServiceCard(
+          title: 'Sunday worship',
+          subtitle: 'Sunday · 10:00 AM',
+          action: 'View events',
+          onTap: () => Navigator.pushNamed(context, '/events'),
+          showPhoto: true);
+    }
     if (_schedules == null) {
       return _NextServiceCard(
         title: 'Join a church',
@@ -439,6 +475,13 @@ class _NextServiceCard extends StatelessWidget {
               child: Image.asset(
                 'assets/worship_background.jpg',
                 fit: BoxFit.cover,
+                frameBuilder: (context, child, frame, synchronous) =>
+                    synchronous
+                        ? child
+                        : AnimatedOpacity(
+                            opacity: frame == null ? 0 : 1,
+                            duration: AppMotion.duration(context),
+                            child: child),
                 alignment: Alignment.centerRight,
                 excludeFromSemantics: true,
               ),

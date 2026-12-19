@@ -31,7 +31,14 @@ class GlassContainer extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final defaultColor = isDark ? AppColors.glassBlack : AppColors.glassWhite;
     // Adjust opacity for dark mode visibility
-    final effectiveOpacity = isDark ? opacity + 0.1 : opacity;
+    final opaque = MediaQuery.highContrastOf(context) ||
+        MediaQuery.disableAnimationsOf(context);
+    final sigma = blur.clamp(0.0, 8.0);
+    final effectiveOpacity = opaque
+        ? .96
+        : isDark
+            ? opacity + 0.1
+            : opacity;
 
     return Container(
       width: width,
@@ -40,7 +47,8 @@ class GlassContainer extends StatelessWidget {
       child: ClipRRect(
         borderRadius: borderRadius ?? BorderRadius.circular(20),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+          enabled: !opaque && sigma > 0,
+          filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
           child: Container(
             padding: padding ?? const EdgeInsets.all(16),
             decoration: BoxDecoration(
