@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'screens/account_updates.dart';
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -265,6 +266,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           (event) => unawaited(
               DailyGraceService.syncQuoteViewer(event.session?.user.id ?? '')));
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkPlayRelease());
   }
 
   @override
@@ -279,6 +281,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
 
     unawaited(_resumeAppServices());
+    unawaited(checkPlayRelease());
   }
 
   Future<void> _resumeAppServices() async {
@@ -353,6 +356,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                           : null),
               if (kDebugMode)
                 '/tutorial-preview': (_) => const TutorialPreview(),
+              '/policy-updates': (_) => _protected(const PolicyUpdates()),
+              '/app-update': (_) => const PlayUpdateScreen(),
               '/login': (context) => const LoginScreen(),
               '/auth/callback': (context) => const AuthCallbackScreen(),
               '/forgot_password': (context) => const ForgotPasswordScreen(),

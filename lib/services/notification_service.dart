@@ -358,6 +358,14 @@ class NotificationService {
     );
   }
 
+  Future<void> showUpdateReminder(String build) => _showLocalNotification(
+        "Grace Connect update available",
+        "Tap to review the latest version on Google Play.",
+        route: "/app-update",
+        type: "app_update",
+        entityId: build,
+      );
+
   Future<void> _showLocalNotification(
     String? title,
     String? body, {
