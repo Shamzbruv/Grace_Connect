@@ -9,6 +9,17 @@ class _Billing extends Fake implements GooglePlayChurchBilling {
   bool authorized = true;
   bool fail = false;
   bool test = true;
+  int attempts = 0;
+  @override
+  Future<String> subscribe({
+    required String churchId,
+    required PlayCatalog catalog,
+    required PlayPlan plan,
+  }) async {
+    attempts++;
+    return 'unmatched';
+  }
+
   int count = 0;
   int queries = 0;
 
@@ -32,6 +43,16 @@ class _Billing extends Fake implements GooglePlayChurchBilling {
 }
 
 void main() {
+  test('match only existing orders for this Play product', () {
+    final owned = [
+      {'products': ['another']},
+      {'products': ['tier'], 'pending': true},
+      {'products': ['tier'], 'pending': false},
+      {'products': null},
+    ];
+    expect(matchingPlayOrders(owned, 'tier'), [owned[1], owned[2]]);
+    expect(matchingPlayOrders(owned, 'missing'), isEmpty);
+  });
   final trial = ChurchSubscriptionManagement.fromMap({
     'churchId': 'sample',
     'memberCount': 15,
@@ -49,6 +70,28 @@ void main() {
                       management: management,
                       billing: billing,
                       onRefresh: () async {}))));
+  testWidgets('require review and stop a second checkout after rejection', (tester) async {
+    final billing = _Billing()..count = 1;
+    await tester.pumpWidget(panel(billing, trial));
+    await tester.pumpAndSettle();
+    final button = find.text('Test Monthly in Google Play');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(billing.attempts, 0);
+    await tester.tap(find.text('Go back'));
+    await tester.pumpAndSettle();
+    expect(billing.attempts, 0);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review in Google Play'));
+    await tester.pumpAndSettle();
+    expect(billing.attempts, 1);
+    expect(find.textContaining('could not verify'), findsOneWidget);
+    expect(find.text('Manage or cancel in Google Play'), findsOneWidget);
+    expect(find.byType(PlayPlanButton), findsNothing);
+  });
+
   testWidgets(
       'active test trial sees retry, missing periods and live prices on resume',
       (tester) async {

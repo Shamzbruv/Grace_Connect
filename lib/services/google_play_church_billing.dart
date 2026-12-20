@@ -35,6 +35,11 @@ List<PlayPlan> eligiblePlayPlans(List<dynamic> allowed, List<dynamic> offers) {
   return plans;
 }
 
+List<Map> matchingPlayOrders(List<dynamic> rows, String productId) =>
+    rows.whereType<Map>().where((row) =>
+        row['products'] is List &&
+        (row['products'] as List).contains(productId)).toList();
+
 class GooglePlayChurchBilling {
   GooglePlayChurchBilling({SupabaseClient? client})
       : _client = client ?? Supabase.instance.client;
@@ -81,6 +86,12 @@ class GooglePlayChurchBilling {
     required PlayCatalog catalog,
     required PlayPlan plan,
   }) async {
+    // A Play order may exist before our server has accepted it. Never
+    // launch a second checkout while this account already owns the product.
+    final owned = await _channel.invokeListMethod<dynamic>('restore');
+    if (owned == null) throw StateError('Could not check existing purchases');
+    final existing = matchingPlayOrders(owned, catalog.productId);
+    if (existing.isNotEmpty) return _verify(existing);
     final checkout = await _call(
       'begin',
       churchId: churchId,
@@ -122,7 +133,7 @@ class GooglePlayChurchBilling {
         continue;
       }
       final token = purchase['token'] as String?;
-      if (token == null) continue;
+      if (token == null || token.isEmpty) return 'unmatched';
       found = true;
       if (purchase['pending'] == true) {
         pending = true;

@@ -157,7 +157,9 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${tier.label} · ${tier.priceLabel} per month',
+                      GooglePlayChurchBilling.supported || management.subscription?.source == 'google_play'
+                          ? tier.label
+                          : '${tier.label} · ${tier.priceLabel} per month',
                       style: TextStyle(
                         color:
                             Theme.of(sheetContext).colorScheme.onSurfaceVariant,
@@ -165,7 +167,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const _HonestBillingNotice(compact: true),
+                    if (GooglePlayChurchBilling.supported || management.subscription?.source == 'google_play')
+                      const Text('Support requests do not cancel a Google Play subscription. Manage renewals in Google Play.')
+                    else
+                      const _HonestBillingNotice(compact: true),
                     const SizedBox(height: 18),
                     TextField(
                       controller: _contactNameController,
@@ -421,6 +426,8 @@ class _SubscriptionBody extends StatelessWidget {
     final openRequest = management.openRequest;
     final playAndroid = GooglePlayChurchBilling.supported;
     final fromPlay = subscription?.source == 'google_play';
+    final playTrial = playAndroid && !fromPlay &&
+        subscription?.status == 'trialing' && subscription?.autoRenews != true;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -464,15 +471,15 @@ class _SubscriptionBody extends StatelessWidget {
                     width: tileWidth,
                     icon: Icons.account_balance_wallet_outlined,
                     accent: AppColors.secondary,
-                    label: fromPlay ? 'Billing provider' : 'Monthly reference',
-                    value: fromPlay
+                    label: playTrial ? 'Church access' : fromPlay ? 'Billing provider' : 'Monthly reference',
+                    value: playTrial ? 'Free trial' : fromPlay
                         ? 'Google Play'
                         : subscription?.monthlyUsd != null
                             ? 'US\$${subscription!.monthlyUsd}'
                             : tier.customQuote
                                 ? 'Custom'
                                 : 'US\$${tier.monthlyUsd}',
-                    detail: fromPlay
+                    detail: playTrial ? 'No automatic conversion' : fromPlay
                         ? 'Billed by Google Play'
                         : subscription?.monthlyJmd != null
                             ? '(${ChurchSubscriptionTier.formatJmd(subscription!.monthlyJmd!)}) approx.'
@@ -544,10 +551,11 @@ class _SubscriptionBody extends StatelessWidget {
           if (subscription == null && !playAndroid)
             _SubscribeOnWebPanel(onSubscribe: onSubscribe),
           if (subscription != null) ...[
-            const _SectionTitle(
-              title: 'Existing-plan account management',
-              subtitle:
-                  'Contact billing support about your church subscription.',
+            _SectionTitle(
+              title: playAndroid ? 'Billing help' : 'Existing-plan account management',
+              subtitle: playAndroid
+                  ? 'Contact us for access issues. Manage Play renewals and cancellations in Google Play.'
+                  : 'Contact billing support about your church subscription.',
             ),
             const SizedBox(height: 10),
             Row(
@@ -565,7 +573,7 @@ class _SubscriptionBody extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!fromPlay &&
+                if (!fromPlay && !playTrial &&
                     subscription.status != 'cancelled' &&
                     subscription.status != 'inactive') ...[
                   const SizedBox(width: 10),
@@ -1109,6 +1117,8 @@ class _BillingDisclosure extends StatelessWidget {
     final accessThrough = subscription?.currentPeriodEnd;
     final cancellationDate = subscription?.cancellationEffectiveAt;
     final fromPlay = subscription?.source == 'google_play';
+    final playTrial = GooglePlayChurchBilling.supported && !fromPlay &&
+        subscription?.status == 'trialing' && subscription?.autoRenews != true;
     final monthlyPrice = fromPlay
         ? 'See your plan in Google Play'
         : subscription == null
@@ -1136,12 +1146,17 @@ class _BillingDisclosure extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          _DisclosureRow(label: 'Billing cycle', value: monthlyPrice),
           _DisclosureRow(
-            label: 'Automatic renewal',
-            value: subscription?.autoRenews == true
-                ? 'Yes · managed in Google Play'
-                : 'Off',
+            label: playTrial ? 'Current access' : 'Billing cycle',
+            value: playTrial ? 'Complimentary church trial' : monthlyPrice,
+          ),
+          _DisclosureRow(
+            label: playTrial ? 'Church trial renewal' : 'Automatic renewal',
+            value: playTrial
+                ? 'None. Check Google Play separately for any renewal.'
+                : subscription?.autoRenews == true
+                    ? (fromPlay ? 'Managed in Google Play' : 'On')
+                    : 'Off',
           ),
           const _DisclosureRow(
             label: 'Church trials and manual grants',
@@ -1157,9 +1172,9 @@ class _BillingDisclosure extends StatelessWidget {
           _DisclosureRow(
             label: 'Cancellation',
             value: cancellationDate == null
-                ? fromPlay
-                    ? 'Manage or cancel in Google Play'
-                    : 'Request here; finance confirms the effective date'
+                ? fromPlay || playTrial
+                    ? 'Manage Google Play subscriptions in the Play Store'
+                    : 'Request here. Finance confirms the effective date'
                 : 'Effective ${_formatDate(cancellationDate)}',
             isLast: true,
           ),
