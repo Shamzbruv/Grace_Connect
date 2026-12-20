@@ -44,6 +44,7 @@ class DailyGraceWidget : AppWidgetProvider() {
         }
 
         fun requestPin(context: Context): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < 26) return false
             val manager = AppWidgetManager.getInstance(context)
             if (!manager.isRequestPinAppWidgetSupported) return false
             return manager.requestPinAppWidget(ComponentName(context, DailyGraceWidget::class.java), null, null)
@@ -72,6 +73,7 @@ class DailyGraceWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.grace_content, launch(context, id, "scripture", reference))
             views.setOnClickPendingIntent(R.id.grace_read, launch(context, id, "scripture", reference))
             views.setOnClickPendingIntent(R.id.grace_connect, launch(context, id, "community", reference))
+            WidgetStudio.style(context, manager, id, views)
             manager.updateAppWidget(id, views)
         }
 

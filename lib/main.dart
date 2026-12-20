@@ -65,6 +65,7 @@ import 'screens/settings/notification_settings_screen.dart';
 import 'screens/settings/attendance_settings_screen.dart';
 import 'screens/settings/community_settings_screen.dart';
 import 'screens/settings/bible_settings_screen.dart';
+import 'screens/settings/widget_studio.dart';
 import 'screens/settings/church_admin_settings_screen.dart';
 import 'screens/settings/finance_settings_screen.dart';
 import 'screens/settings/app_settings_screen.dart';
@@ -489,6 +490,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     const SubscriptionScreen(),
                     feature: AppFeature.subscriptionManagement,
                   ),
+              '/settings/widgets': (context) =>
+                  _protected(const WidgetStudioScreen()),
               '/settings/app_config': (context) =>
                   _protected(const AppSettingsScreen()),
               '/settings/feedback': (context) =>

@@ -5,6 +5,166 @@
 	};
 	objectVersion = 54;
 	objects = {
+		C01DEFEED000000000000001 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = GraceWidgets.swift;
+			sourceTree = "<group>";
+		};
+		C01DEFEED000000000000002 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.json;
+			path = ../assets/daily_grace.json;
+			sourceTree = SOURCE_ROOT;
+		};
+		C01DEFEED000000000000003 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.app-extension";
+			includeInIndex = 0;
+			path = GraceWidgets.appex;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		C01DEFEED000000000000004 = {
+			isa = PBXGroup;
+			children = (C01DEFEED000000000000001, C01DEFEED000000000000002, C01DEFEED000000000000014, C01DEFEED000000000000015, );
+			path = GraceWidgets;
+			sourceTree = "<group>";
+		};
+		C01DEFEED000000000000014 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = Info.plist;
+			sourceTree = "<group>";
+		};
+		C01DEFEED000000000000015 = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.plist.xml;
+			path = GraceWidgets.entitlements;
+			sourceTree = "<group>";
+		};
+		C01DEFEED000000000000005 = {
+			isa = PBXBuildFile;
+			fileRef = C01DEFEED000000000000001;
+		};
+		C01DEFEED000000000000006 = {
+			isa = PBXBuildFile;
+			fileRef = C01DEFEED000000000000002;
+		};
+		C01DEFEED000000000000007 = {
+			isa = PBXBuildFile;
+			fileRef = C01DEFEED000000000000003;
+			settings = {ATTRIBUTES = (RemoveHeadersOnCopy, );};
+		};
+		C01DEFEED000000000000008 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (C01DEFEED000000000000005,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C01DEFEED000000000000009 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (C01DEFEED000000000000006,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C01DEFEED00000000000000A = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (C01DEFEED000000000000007,);
+			runOnlyForDeploymentPostprocessing = 0;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			name = "Embed App Extensions";
+		};
+		C01DEFEED00000000000000B = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C01DEFEED00000000000000C = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C01DEFEED00000000000000D;
+			buildPhases = (C01DEFEED000000000000008, C01DEFEED00000000000000B, C01DEFEED000000000000009, );
+			buildRules = ();
+			dependencies = ();
+			name = GraceWidgets;
+			productName = GraceWidgets;
+			productReference = C01DEFEED000000000000003;
+			productType = "com.apple.product-type.app-extension";
+		};
+		C01DEFEED00000000000000D = {
+			isa = XCConfigurationList;
+			buildConfigurations = (C01DEFEED00000000000000E, C01DEFEED00000000000000F, C01DEFEED000000000000010, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C01DEFEED00000000000000E = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC;
+			buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES;
+			CODE_SIGN_ENTITLEMENTS = GraceWidgets/GraceWidgets.entitlements;
+			CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+			INFOPLIST_FILE = GraceWidgets/Info.plist;
+			IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+			MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+			PRODUCT_BUNDLE_IDENTIFIER = "$(GC_HOST_BUNDLE).GraceWidgets";
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SKIP_INSTALL = YES;
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C01DEFEED00000000000000F = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC;
+			buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES;
+			CODE_SIGN_ENTITLEMENTS = GraceWidgets/GraceWidgets.entitlements;
+			CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+			INFOPLIST_FILE = GraceWidgets/Info.plist;
+			IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+			MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+			PRODUCT_BUNDLE_IDENTIFIER = "$(GC_HOST_BUNDLE).GraceWidgets";
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SKIP_INSTALL = YES;
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		C01DEFEED000000000000010 = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC;
+			buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES;
+			CODE_SIGN_ENTITLEMENTS = GraceWidgets/GraceWidgets.entitlements;
+			CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+			INFOPLIST_FILE = GraceWidgets/Info.plist;
+			IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+			MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+			PRODUCT_BUNDLE_IDENTIFIER = "$(GC_HOST_BUNDLE).GraceWidgets";
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SKIP_INSTALL = YES;
+			SWIFT_VERSION = 5.0;
+			TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Profile;
+		};
+		C01DEFEED000000000000011 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D;
+			proxyType = 1;
+			remoteGlobalIDString = C01DEFEED00000000000000C;
+			remoteInfo = GraceWidgets;
+		};
+		C01DEFEED000000000000012 = {
+			isa = PBXTargetDependency;
+			target = C01DEFEED00000000000000C;
+			targetProxy = C01DEFEED000000000000011;
+		};
 
 /* Begin PBXBuildFile section */
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
@@ -140,6 +300,7 @@
 			children = (
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
+				C01DEFEED000000000000004,
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				971F317D12174561D7B7693B /* Pods */,
@@ -151,6 +312,7 @@
 			isa = PBXGroup;
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
+				C01DEFEED000000000000003,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 			);
 			name = Products;
@@ -226,6 +388,7 @@
 				97C146EA1CF9000F007C117D /* Sources */,
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
+				C01DEFEED00000000000000A,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				AB194C66B21782A996C79D61 /* [CP] Copy Pods Resources */,
@@ -233,6 +396,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				C01DEFEED000000000000012,
 			);
 			name = Runner;
 			productName = Runner;
@@ -273,6 +437,7 @@
 			projectRoot = "";
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
+				C01DEFEED00000000000000C,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 			);
 		};
@@ -452,6 +617,7 @@
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				GC_HOST_BUNDLE = com.example.graceconnect;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -515,7 +681,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.graceconnect;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GC_HOST_BUNDLE)";
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -576,6 +743,7 @@
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				GC_HOST_BUNDLE = com.example.graceconnect;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -633,6 +801,7 @@
 		97C147041CF9000F007C117D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				GC_HOST_BUNDLE = com.example.graceconnect;
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -698,7 +867,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.graceconnect;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GC_HOST_BUNDLE)";
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -721,7 +891,8 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.graceconnect;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GC_HOST_BUNDLE)";
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;

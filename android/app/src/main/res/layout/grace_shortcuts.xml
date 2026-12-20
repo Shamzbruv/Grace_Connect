@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/grace_content" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/grace_night" android:orientation="horizontal">
+    <TextView android:id="@+id/open_bible" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:gravity="center" android:textColor="#FFE0A5"
+        android:textStyle="bold" android:textSize="13sp" android:text="Bible" />
+    <TextView android:id="@+id/open_quiz" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:gravity="center" android:textColor="#FFFFFF"
+        android:textStyle="bold" android:textSize="13sp" android:text="Quiz" />
+    <TextView android:id="@+id/open_events" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="match_parent" android:gravity="center" android:textColor="#FFFFFF"
+        android:textStyle="bold" android:textSize="13sp" android:text="Events" />
+</LinearLayout>

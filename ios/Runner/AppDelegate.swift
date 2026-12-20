@@ -1,3 +1,4 @@
+import WidgetKit
 import Flutter
 import AVFoundation
 import GoogleMaps
@@ -7,6 +8,30 @@ import native_geofence
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  private var widgetChannel: FlutterMethodChannel?
+  private var widgetReady = false
+  private var pendingRoute: String?
+
+  private func widgetRoute(_ url: URL) -> String? {
+    guard url.scheme == "gracewidgets", url.host == "open",
+          ["scripture", "quote", "events", "quiz", "bible"].contains(url.lastPathComponent)
+    else { return nil }
+    return url.lastPathComponent
+  }
+
+  override func application(_ app: UIApplication, open url: URL,
+      options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+    guard let route = widgetRoute(url) else {
+      return super.application(app, open: url, options: options)
+    }
+    if widgetReady {
+      widgetChannel?.invokeMethod("open", arguments: ["destination": route])
+    } else {
+      pendingRoute = route
+    }
+    return true
+  }
+
   private let videoExporter = GraceVideoExporter()
   override func application(
     _ application: UIApplication,
@@ -25,6 +50,43 @@ import native_geofence
     }
     GeneratedPluginRegistrant.register(with: self)
     if let controller = window?.rootViewController as? FlutterViewController {
+      if let url = launchOptions?[.url] as? URL { pendingRoute = widgetRoute(url) }
+      let group = "group." + (Bundle.main.bundleIdentifier ?? "") + ".widgets"
+      widgetChannel = FlutterMethodChannel(name: "love.graceconnect/home_widget", binaryMessenger: controller.binaryMessenger)
+      widgetChannel?.setMethodCallHandler { [weak self] call, result in
+        guard let owner = self else { result(nil); return }
+        if call.method == "initialDestination" {
+          owner.widgetReady = true
+          result(owner.pendingRoute.map { ["destination": $0] })
+          owner.pendingRoute = nil
+          return
+        }
+        guard let values = call.arguments as? [String: Any],
+              FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil,
+              let store = UserDefaults(suiteName: group) else {
+          if call.method == "configureQuoteWidget" { result(nil) }
+          else { result(FlutterError(code: "widget_group", message: "Missing App Group", details: nil)) }
+          return
+        }
+        switch call.method {
+        case "configureQuoteWidget":
+          guard let base = values["apiUrl"] as? String, let url = URL(string: base),
+                url.scheme == "https", url.host?.hasSuffix(".supabase.co") == true,
+                let key = values["apiKey"] as? String, key.hasPrefix("sb_publishable_")
+          else { result(nil); return }
+          if store.string(forKey: "url") != base || store.string(forKey: "key") != key {
+            store.set(base, forKey: "url")
+            store.set(key, forKey: "key")
+            WidgetCenter.shared.reloadTimelines(ofKind: "Grace.quote")
+          }
+        case "style":
+          store.set(values["skin"], forKey: "skin")
+          store.set(values["scale"], forKey: "scale")
+          WidgetCenter.shared.reloadAllTimelines()
+        default: result(FlutterMethodNotImplemented); return
+        }
+        result(nil)
+      }
       FlutterMethodChannel(name: "love.graceconnect/media_export", binaryMessenger: controller.binaryMessenger)
         .setMethodCallHandler { [weak self] call, result in
           switch call.method {

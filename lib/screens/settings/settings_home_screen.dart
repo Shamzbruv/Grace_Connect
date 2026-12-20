@@ -74,6 +74,13 @@ class _SettingsHomeScreenState extends State<SettingsHomeScreen> {
                   const Divider(height: 1),
                   _buildSettingsTile(
                       context,
+                      Icons.widgets_outlined,
+                      'Widget Studio',
+                      'Home screen, Lock Screen and wallpapers',
+                      '/settings/widgets'),
+                  const Divider(height: 1),
+                  _buildSettingsTile(
+                      context,
                       Icons.notifications_outlined,
                       'Notifications',
                       'Push categories, DND',

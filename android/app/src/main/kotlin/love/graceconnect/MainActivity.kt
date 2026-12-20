@@ -24,6 +24,32 @@ class MainActivity : FlutterActivity() {
         widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "love.graceconnect/home_widget").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "pinShortcuts" -> result.success(GraceShortcuts.pin(this))
+                    "style" -> {
+                        getSharedPreferences("studio", 0).edit()
+                            .putInt("skin", call.argument<Int>("skin") ?: 0)
+                            .putFloat("scale", call.argument<Double>("scale")?.toFloat() ?: 1f).apply()
+                        DailyGraceWidget.updateAll(this)
+                        DailyWordWidget.renderAll(this)
+                        val manager = android.appwidget.AppWidgetManager.getInstance(this)
+                        GraceShortcuts().onUpdate(this, manager, manager.getAppWidgetIds(
+                            android.content.ComponentName(this, GraceShortcuts::class.java)))
+                        result.success(null)
+                    }
+                    "lockWallpaper" -> {
+                        val bytes = call.arguments as? ByteArray
+                        Thread {
+                            val ok = try {
+                                val wm = android.app.WallpaperManager.getInstance(applicationContext)
+                                android.os.Build.VERSION.SDK_INT >= 24 && bytes != null &&
+                                    wm.isWallpaperSupported && wm.isSetWallpaperAllowed &&
+                                    bytes.inputStream().use {
+                                        wm.setStream(it, null, false, android.app.WallpaperManager.FLAG_LOCK) > 0
+                                    }
+                            } catch (_: Exception) { false }
+                            runOnUiThread { result.success(ok) }
+                        }.start()
+                    }
                     "requestPin" -> result.success(DailyGraceWidget.requestPin(this))
                     "requestQuotePin" -> result.success(DailyWordWidget.requestPin(this))
                     "configureQuoteWidget" -> {
@@ -96,7 +122,7 @@ class MainActivity : FlutterActivity() {
         if (intent?.action != DailyGraceWidget.ACTION) return null
         val destination = intent.getStringExtra(DailyGraceWidget.EXTRA_DESTINATION) ?: return null
         intent.removeExtra(DailyGraceWidget.EXTRA_DESTINATION)
-        if (destination !in setOf("scripture", "community", "quote")) return null
+        if (destination !in setOf("scripture", "community", "quote", "quiz", "bible", "events")) return null
         return mapOf("destination" to destination, "reference" to
             intent.getStringExtra(DailyGraceWidget.EXTRA_REFERENCE).orEmpty().take(80),
             "like" to (destination == "quote" && DailyWordWidget.isTrustedLike(this, intent)).toString())

@@ -80,10 +80,23 @@ class DailyGraceService {
 
   static Future<void> initialize(GlobalKey<NavigatorState> navigatorKey,
       {String? quoteApiUrl, String? quoteApiKey, String viewerId = ''}) async {
-    if (!supportsPin) return;
+    if (!supportsPin && (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)) {
+      return;
+    }
     void open(dynamic value) {
       if (value is! Map) return;
       final destination = value['destination'];
+      const shortcuts = {
+        'bible': '/bible', 'quiz': '/daily_bible_quiz', 'events': '/events',
+      };
+      final route = shortcuts[destination];
+      if (route != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          navigatorKey.currentState?.pushNamed(route);
+        });
+        WidgetsBinding.instance.ensureVisualUpdate();
+        return;
+      }
       if (destination != 'scripture' &&
           destination != 'community' &&
           destination != 'quote') {

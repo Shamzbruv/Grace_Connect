@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.SET_WALLPAPER"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
@@ -44,6 +45,10 @@
                 <data android:scheme="app.graceconnect.church" />
             </intent-filter>
         </activity>
+        <receiver android:name=".GraceShortcuts" android:exported="false" android:label="Grace shortcuts">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/grace_shortcuts_info"/>
+        </receiver>
         <receiver android:name=".DailyGraceWidget" android:label="Daily Grace"
             android:exported="false">
             <intent-filter>

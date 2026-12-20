@@ -78,6 +78,7 @@ class DailyWordWidget : AppWidgetProvider() {
         }
 
         fun requestPin(context: Context): Boolean {
+            if (android.os.Build.VERSION.SDK_INT < 26) return false
             val manager = AppWidgetManager.getInstance(context)
             return manager.isRequestPinAppWidgetSupported &&
                 manager.requestPinAppWidget(ComponentName(context, DailyWordWidget::class.java), null, null)
@@ -161,7 +162,7 @@ class DailyWordWidget : AppWidgetProvider() {
             }
         }
 
-        private fun renderAll(context: Context) {
+        fun renderAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             manager.getAppWidgetIds(ComponentName(context, DailyWordWidget::class.java))
                 .forEach { render(context, manager, it) }
@@ -187,6 +188,7 @@ class DailyWordWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.grace_content, launch(context, id, quoteId, false))
             views.setOnClickPendingIntent(R.id.grace_read, launch(context, id, quoteId, false))
             views.setOnClickPendingIntent(R.id.grace_connect, launch(context, id, quoteId, true))
+            WidgetStudio.style(context, manager, id, views)
             manager.updateAppWidget(id, views)
         }
 
