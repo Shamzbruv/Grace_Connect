@@ -38,21 +38,27 @@ class _GooglePlaySubscriptionPanelState
         builder: (dialog) => AlertDialog(
           title: const Text('Use a Google Play test card'),
           content: const Text(
-            'Google Play can start a real subscription even in this test. '
-            'Use a licensed tester account. If the next screen shows a real card or bank account, close it without subscribing.'),
+              'Google Play can start a real subscription even in this test. '
+              'Use a licensed tester account. If the next screen shows a real card or bank account, close it without subscribing.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialog, false),
+            TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
                 child: const Text('Go back')),
-            FilledButton(onPressed: () => Navigator.pop(dialog, true),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
                 child: const Text('Review in Google Play')),
           ],
         ),
       );
-      if (proceed != true || !mounted || church != widget.management.churchId) return;
+      if (proceed != true || !mounted || church != widget.management.churchId) {
+        return;
+      }
     }
     await _process(() => _billing.subscribe(
-      churchId: church, catalog: catalog, plan: plan,
-    ));
+          churchId: church,
+          catalog: catalog,
+          plan: plan,
+        ));
   }
 
   @override
@@ -99,13 +105,16 @@ class _GooglePlaySubscriptionPanelState
           _message('Google Play purchase synced.');
           await widget.onRefresh();
         case 'testVerified':
-          _review = 'Test purchase verified. Manage this subscription in Google Play.';
+          _review =
+              'Test purchase verified. Manage this subscription in Google Play.';
           _message('Test purchase synced. Your church access is unchanged.');
           await widget.onRefresh();
         case 'pending':
-          _review = 'Google Play is processing this order. Use Restore to check again before changing plans.';
+          _review =
+              'Google Play is processing this order. Use Restore to check again before changing plans.';
         case 'unmatched':
-          _review = 'Google Play found a purchase that Grace Connect could not verify. '
+          _review =
+              'Google Play found a purchase that Grace Connect could not verify. '
               'Check the subscription and payment method in Play. A real order cannot be verified in test mode. '
               'Use Restore with the original church login and Play account. Do not purchase again.';
         case 'empty':
@@ -181,7 +190,8 @@ class _GooglePlaySubscriptionPanelState
                 const SizedBox(height: 8),
                 if (_review != null) ...[
                   const SizedBox(height: 12),
-                  Text(_review!, style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text(_review!,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
                 ] else if (loading) ...[
                   const Text('Checking available plans…'),
                   const LinearProgressIndicator(),
@@ -196,9 +206,11 @@ class _GooglePlaySubscriptionPanelState
                 ] else if (offer != null && canStart) ...[
                   const SizedBox(height: 8),
                   if (offer.testMode)
-                    const Text('Testing only · Use a Play test card. Stop if a real payment method appears.'),
+                    const Text(
+                        'Testing only · Use a Play test card. Stop if a real payment method appears.'),
                   if (trial && active)
-                    const Text('Your church trial is separate from any Play subscription.'),
+                    const Text(
+                        'Your church trial is separate from any Play subscription.'),
                   const SizedBox(height: 12),
                   for (final period in offer.periods)
                     if (offer.plans
@@ -228,19 +240,18 @@ class _GooglePlaySubscriptionPanelState
                 ],
                 const Divider(height: 24),
                 OutlinedButton(
-                    onPressed: _busy
-                        ? null
-                        : () async {
-                            final opened =
-                                await GooglePlayChurchBilling.manage();
-                            if (!opened && mounted) {
-                              _message(
-                                'Could not open Google Play subscriptions.',
-                              );
-                            }
-                          },
-                    child: const Text('Manage or cancel in Google Play'),
-                  ),
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          final opened = await GooglePlayChurchBilling.manage();
+                          if (!opened && mounted) {
+                            _message(
+                              'Could not open Google Play subscriptions.',
+                            );
+                          }
+                        },
+                  child: const Text('Manage or cancel in Google Play'),
+                ),
                 TextButton(
                   onPressed: _busy
                       ? null
@@ -281,22 +292,24 @@ class PlayPlanButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+          border:
+              Border.all(color: Theme.of(context).colorScheme.outlineVariant),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(label, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text(
-            '${trial ? "First month free, then " : ""}${plan.price} $interval'),
-        const SizedBox(height: 10),
-        FilledButton(
-          onPressed: onPressed,
-          child: Text(testing
-              ? 'Test $label in Google Play'
-              : 'Choose $label in Google Play'),
-        ),
-      ]),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(label, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+              '${trial ? "First month free, then " : ""}${plan.price} $interval'),
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: onPressed,
+            child: Text(testing
+                ? 'Test $label in Google Play'
+                : 'Choose $label in Google Play'),
+          ),
+        ]),
       ),
     );
   }

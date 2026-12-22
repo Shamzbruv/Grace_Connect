@@ -216,12 +216,12 @@
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		33C1E43835AF89667758D2A7 /* libPods-RunnerTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-RunnerTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
-		4C1A90000000000000000001 /* grace_default.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = NotificationSounds/grace_default.wav; sourceTree = "<group>"; };
-		4C1A90020000000000000001 /* grace_message.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = NotificationSounds/grace_message.wav; sourceTree = "<group>"; };
-		4C1A90040000000000000001 /* grace_prayer.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = NotificationSounds/grace_prayer.wav; sourceTree = "<group>"; };
-		4C1A90060000000000000001 /* grace_daily.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = NotificationSounds/grace_daily.wav; sourceTree = "<group>"; };
-		4C1A90080000000000000001 /* grace_quiz.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = NotificationSounds/grace_quiz.wav; sourceTree = "<group>"; };
-		4C1A900A0000000000000001 /* grace_live.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = NotificationSounds/grace_live.wav; sourceTree = "<group>"; };
+		4C1A90000000000000000001 /* grace_default.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grace_default.wav; sourceTree = "<group>"; };
+		4C1A90020000000000000001 /* grace_message.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grace_message.wav; sourceTree = "<group>"; };
+		4C1A90040000000000000001 /* grace_prayer.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grace_prayer.wav; sourceTree = "<group>"; };
+		4C1A90060000000000000001 /* grace_daily.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grace_daily.wav; sourceTree = "<group>"; };
+		4C1A90080000000000000001 /* grace_quiz.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grace_quiz.wav; sourceTree = "<group>"; };
+		4C1A900A0000000000000001 /* grace_live.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = grace_live.wav; sourceTree = "<group>"; };
 		615D65DC11B98FD4E1D14086 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };

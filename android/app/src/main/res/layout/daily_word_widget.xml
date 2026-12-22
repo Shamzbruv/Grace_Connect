@@ -7,7 +7,7 @@
             android:tint="#E8C77F" android:contentDescription="@string/daily_grace_brand" />
         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
             android:layout_marginStart="8dp" android:text="@string/daily_word_widget_title" android:textColor="#E8C77F"
-            android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.12" />
+            android:maxLines="1" android:ellipsize="end" android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.12" />
         <TextView android:id="@+id/grace_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textColor="#BAC6D6" android:textSize="11sp" android:maxLines="1" />
     </LinearLayout>

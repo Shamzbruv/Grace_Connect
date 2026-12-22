@@ -10,13 +10,20 @@ import native_geofence
 @objc class AppDelegate: FlutterAppDelegate {
   private var widgetChannel: FlutterMethodChannel?
   private var widgetReady = false
-  private var pendingRoute: String?
+  private var pendingRoute: [String: String]?
 
-  private func widgetRoute(_ url: URL) -> String? {
+  private func widgetRoute(_ url: URL) -> [String: String]? {
     guard url.scheme == "gracewidgets", url.host == "open",
-          ["scripture", "quote", "events", "quiz", "bible"].contains(url.lastPathComponent)
+          url.pathComponents.count == 2,
+          ["scripture", "quote", "events", "quiz", "bible", "shortcuts"].contains(url.lastPathComponent)
     else { return nil }
-    return url.lastPathComponent
+    var payload = ["destination": url.lastPathComponent]
+    if url.lastPathComponent == "quote",
+       let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value,
+       let id = UUID(uuidString: value) {
+      payload["reference"] = id.uuidString.lowercased()
+    }
+    return payload
   }
 
   override func application(_ app: UIApplication, open url: URL,
@@ -25,7 +32,7 @@ import native_geofence
       return super.application(app, open: url, options: options)
     }
     if widgetReady {
-      widgetChannel?.invokeMethod("open", arguments: ["destination": route])
+      widgetChannel?.invokeMethod("open", arguments: route)
     } else {
       pendingRoute = route
     }
@@ -37,7 +44,7 @@ import native_geofence
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    UNUserNotificationCenter.current().delegate = self
     // Region events can launch a headless Flutter engine while the app is
     // closed. Register its plugins before native_geofence is initialized.
     NativeGeofencePlugin.setPluginRegistrantCallback { registry in
@@ -57,7 +64,7 @@ import native_geofence
         guard let owner = self else { result(nil); return }
         if call.method == "initialDestination" {
           owner.widgetReady = true
-          result(owner.pendingRoute.map { ["destination": $0] })
+          result(owner.pendingRoute)
           owner.pendingRoute = nil
           return
         }
@@ -98,7 +105,10 @@ import native_geofence
           }
         }
     }
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    // Hand this private URL to Dart once. Leave auth and other deep links to Flutter.
+    var forwarded = launchOptions
+    if pendingRoute != nil { forwarded?.removeValue(forKey: .url) }
+    return super.application(application, didFinishLaunchingWithOptions: forwarded)
   }
 }
 

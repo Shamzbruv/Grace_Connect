@@ -157,7 +157,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      GooglePlayChurchBilling.supported || management.subscription?.source == 'google_play'
+                      GooglePlayChurchBilling.supported ||
+                              management.subscription?.source == 'google_play'
                           ? tier.label
                           : '${tier.label} · ${tier.priceLabel} per month',
                       style: TextStyle(
@@ -167,8 +168,10 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    if (GooglePlayChurchBilling.supported || management.subscription?.source == 'google_play')
-                      const Text('Support requests do not cancel a Google Play subscription. Manage renewals in Google Play.')
+                    if (GooglePlayChurchBilling.supported ||
+                        management.subscription?.source == 'google_play')
+                      const Text(
+                          'Support requests do not cancel a Google Play subscription. Manage renewals in Google Play.')
                     else
                       const _HonestBillingNotice(compact: true),
                     const SizedBox(height: 18),
@@ -426,8 +429,10 @@ class _SubscriptionBody extends StatelessWidget {
     final openRequest = management.openRequest;
     final playAndroid = GooglePlayChurchBilling.supported;
     final fromPlay = subscription?.source == 'google_play';
-    final playTrial = playAndroid && !fromPlay &&
-        subscription?.status == 'trialing' && subscription?.autoRenews != true;
+    final playTrial = playAndroid &&
+        !fromPlay &&
+        subscription?.status == 'trialing' &&
+        subscription?.autoRenews != true;
 
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -471,21 +476,29 @@ class _SubscriptionBody extends StatelessWidget {
                     width: tileWidth,
                     icon: Icons.account_balance_wallet_outlined,
                     accent: AppColors.secondary,
-                    label: playTrial ? 'Church access' : fromPlay ? 'Billing provider' : 'Monthly reference',
-                    value: playTrial ? 'Free trial' : fromPlay
-                        ? 'Google Play'
-                        : subscription?.monthlyUsd != null
-                            ? 'US\$${subscription!.monthlyUsd}'
-                            : tier.customQuote
-                                ? 'Custom'
-                                : 'US\$${tier.monthlyUsd}',
-                    detail: playTrial ? 'No automatic conversion' : fromPlay
-                        ? 'Billed by Google Play'
-                        : subscription?.monthlyJmd != null
-                            ? '(${ChurchSubscriptionTier.formatJmd(subscription!.monthlyJmd!)}) approx.'
-                            : tier.customQuote
-                                ? 'No recorded amount'
-                                : '(${ChurchSubscriptionTier.formatJmd(tier.monthlyJmd!)}) approx.',
+                    label: playTrial
+                        ? 'Church access'
+                        : fromPlay
+                            ? 'Billing provider'
+                            : 'Monthly reference',
+                    value: playTrial
+                        ? 'Free trial'
+                        : fromPlay
+                            ? 'Google Play'
+                            : subscription?.monthlyUsd != null
+                                ? 'US\$${subscription!.monthlyUsd}'
+                                : tier.customQuote
+                                    ? 'Custom'
+                                    : 'US\$${tier.monthlyUsd}',
+                    detail: playTrial
+                        ? 'No automatic conversion'
+                        : fromPlay
+                            ? 'Billed by Google Play'
+                            : subscription?.monthlyJmd != null
+                                ? '(${ChurchSubscriptionTier.formatJmd(subscription!.monthlyJmd!)}) approx.'
+                                : tier.customQuote
+                                    ? 'No recorded amount'
+                                    : '(${ChurchSubscriptionTier.formatJmd(tier.monthlyJmd!)}) approx.',
                   ),
                   _MetricTile(
                     width: tileWidth,
@@ -552,7 +565,9 @@ class _SubscriptionBody extends StatelessWidget {
             _SubscribeOnWebPanel(onSubscribe: onSubscribe),
           if (subscription != null) ...[
             _SectionTitle(
-              title: playAndroid ? 'Billing help' : 'Existing-plan account management',
+              title: playAndroid
+                  ? 'Billing help'
+                  : 'Existing-plan account management',
               subtitle: playAndroid
                   ? 'Contact us for access issues. Manage Play renewals and cancellations in Google Play.'
                   : 'Contact billing support about your church subscription.',
@@ -573,7 +588,8 @@ class _SubscriptionBody extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!fromPlay && !playTrial &&
+                if (!fromPlay &&
+                    !playTrial &&
                     subscription.status != 'cancelled' &&
                     subscription.status != 'inactive') ...[
                   const SizedBox(width: 10),
@@ -1117,8 +1133,10 @@ class _BillingDisclosure extends StatelessWidget {
     final accessThrough = subscription?.currentPeriodEnd;
     final cancellationDate = subscription?.cancellationEffectiveAt;
     final fromPlay = subscription?.source == 'google_play';
-    final playTrial = GooglePlayChurchBilling.supported && !fromPlay &&
-        subscription?.status == 'trialing' && subscription?.autoRenews != true;
+    final playTrial = GooglePlayChurchBilling.supported &&
+        !fromPlay &&
+        subscription?.status == 'trialing' &&
+        subscription?.autoRenews != true;
     final monthlyPrice = fromPlay
         ? 'See your plan in Google Play'
         : subscription == null

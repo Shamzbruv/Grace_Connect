@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.RemoteViews
-import android.util.TypedValue
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -68,8 +67,6 @@ class DailyGraceWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.grace_date, today.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())))
             views.setTextViewText(R.id.grace_verse, text)
             views.setTextViewText(R.id.grace_reference, "$reference · WEB")
-            val height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)
-            views.setTextViewTextSize(R.id.grace_verse, TypedValue.COMPLEX_UNIT_SP, if (height >= 230) 22f else 17f)
             views.setOnClickPendingIntent(R.id.grace_content, launch(context, id, "scripture", reference))
             views.setOnClickPendingIntent(R.id.grace_read, launch(context, id, "scripture", reference))
             views.setOnClickPendingIntent(R.id.grace_connect, launch(context, id, "community", reference))

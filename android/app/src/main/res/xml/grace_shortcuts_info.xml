@@ -1,5 +1,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="180dp" android:minHeight="52dp" android:minResizeWidth="155dp"
     android:targetCellWidth="3" android:targetCellHeight="1" android:resizeMode="horizontal"
-    android:updatePeriodMillis="0" android:initialLayout="@layout/grace_shortcuts"
+    android:description="@string/grace_shortcuts_description" android:updatePeriodMillis="0" android:initialLayout="@layout/grace_shortcuts"
     android:previewLayout="@layout/grace_shortcuts" android:widgetCategory="home_screen|keyguard" />

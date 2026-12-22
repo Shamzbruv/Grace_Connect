@@ -45,8 +45,11 @@
                 <data android:scheme="app.graceconnect.church" />
             </intent-filter>
         </activity>
-        <receiver android:name=".GraceShortcuts" android:exported="false" android:label="Grace shortcuts">
-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+        <receiver android:name=".GraceShortcuts" android:exported="false" android:label="@string/grace_shortcuts_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/grace_shortcuts_info"/>
         </receiver>
         <receiver android:name=".DailyGraceWidget" android:label="Daily Grace"

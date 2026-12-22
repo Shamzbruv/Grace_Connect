@@ -6,4 +6,9 @@
     <string name="daily_grace_connect">Connect</string>
     <string name="daily_grace_preview_verse">Yahweh is my shepherd: I shall lack nothing.</string>
     <string name="daily_grace_preview_reference">Psalms 23:1 · WEB</string>
+    <string name="grace_shortcuts_title">Grace shortcuts</string>
+    <string name="grace_shortcuts_description">Open the Bible, daily quiz or church events.</string>
+    <string name="grace_shortcut_bible">Bible</string>
+    <string name="grace_shortcut_quiz">Quiz</string>
+    <string name="grace_shortcut_events">Events</string>
 </resources>

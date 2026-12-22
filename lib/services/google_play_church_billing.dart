@@ -35,10 +35,12 @@ List<PlayPlan> eligiblePlayPlans(List<dynamic> allowed, List<dynamic> offers) {
   return plans;
 }
 
-List<Map> matchingPlayOrders(List<dynamic> rows, String productId) =>
-    rows.whereType<Map>().where((row) =>
+List<Map> matchingPlayOrders(List<dynamic> rows, String productId) => rows
+    .whereType<Map>()
+    .where((row) =>
         row['products'] is List &&
-        (row['products'] as List).contains(productId)).toList();
+        (row['products'] as List).contains(productId))
+    .toList();
 
 class GooglePlayChurchBilling {
   GooglePlayChurchBilling({SupabaseClient? client})

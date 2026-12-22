@@ -490,6 +490,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     const SubscriptionScreen(),
                     feature: AppFeature.subscriptionManagement,
                   ),
+              '/widget-shortcuts': (context) =>
+                  _protected(const WidgetShortcutsScreen()),
               '/settings/widgets': (context) =>
                   _protected(const WidgetStudioScreen()),
               '/settings/app_config': (context) =>

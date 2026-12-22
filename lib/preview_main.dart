@@ -17,6 +17,7 @@ import 'screens/dashboard/variants/member_dashboard.dart';
 import 'screens/events/events_screen.dart';
 import 'screens/main/main_tabs_screen.dart';
 import 'screens/settings/bible_settings_screen.dart';
+import 'screens/settings/widget_studio.dart';
 import 'screens/subscription/google_play_subscription_panel.dart';
 import 'services/daily_grace_service.dart';
 import 'theme/app_theme.dart';
@@ -47,7 +48,7 @@ class Review extends StatefulWidget {
 
 class _ReviewState extends State<Review> {
   bool dark = false, reduced = false;
-  double scale = 1, width = 390;
+  double scale = 1, width = 840;
   late final lightTheme = AppTheme.lightTheme;
   late final darkTheme = AppTheme.darkTheme;
   final navigator = GlobalKey<NavigatorState>();
@@ -115,6 +116,11 @@ class _ReviewState extends State<Review> {
                                       )),
                                 ],
                                 IconButton(
+                                    tooltip: 'Widget Studio',
+                                    onPressed: () => navigator.currentState
+                                        ?.pushNamed('/settings/widgets'),
+                                    icon: const Icon(Icons.widgets_outlined)),
+                                IconButton(
                                     tooltip: 'Light or dark',
                                     onPressed: () =>
                                         setState(() => dark = !dark),
@@ -172,13 +178,16 @@ class _ReviewState extends State<Review> {
                     const Padding(
                         padding: EdgeInsets.symmetric(vertical: 9),
                         child: Text(
-                            '2.0.3 + 45     /     Sample data     /     Payments off',
+                            '2.0.4 + 46     /     Sample data     /     Payments off',
                             style: TextStyle(
                                 color: Color(0xffccd4da), fontSize: 12))),
                 ]),
               ));
         },
         home: _tabs(2),
+        initialRoute: kIsWeb && Uri.base.queryParameters['studio'] != '0'
+            ? '/studio'
+            : '/',
         onGenerateRoute: (s) => MaterialPageRoute(
             settings: s,
             builder: (context) {
@@ -197,6 +206,7 @@ class _ReviewState extends State<Review> {
                     body: const SingleChildScrollView(child: _Links())),
                 '/settings' || '/settings/bible' => const BibleSettingsScreen(),
                 '/tutorials' => const TutorialPreview(),
+                '/studio' || '/settings/widgets' => const WidgetStudioScreen(),
                 '/subscription' => const _Plans(),
                 '/policy-updates' =>
                   PolicyUpdates(inbox: _SampleInbox(context)),
@@ -276,6 +286,7 @@ class _Links extends StatelessWidget {
   Widget build(BuildContext context) => Card(
           child: Column(children: [
         for (final link in const [
+          ('Widget Studio', '/settings/widgets', Icons.widgets_outlined),
           ('Read Psalm 23', '/read', Icons.menu_book_outlined),
           ('Reading settings', '/settings/bible', Icons.text_fields),
           ('Tutorials', '/tutorials', Icons.school_outlined),

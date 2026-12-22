@@ -45,9 +45,17 @@ class _Billing extends Fake implements GooglePlayChurchBilling {
 void main() {
   test('match only existing orders for this Play product', () {
     final owned = [
-      {'products': ['another']},
-      {'products': ['tier'], 'pending': true},
-      {'products': ['tier'], 'pending': false},
+      {
+        'products': ['another']
+      },
+      {
+        'products': ['tier'],
+        'pending': true
+      },
+      {
+        'products': ['tier'],
+        'pending': false
+      },
       {'products': null},
     ];
     expect(matchingPlayOrders(owned, 'tier'), [owned[1], owned[2]]);
@@ -70,7 +78,8 @@ void main() {
                       management: management,
                       billing: billing,
                       onRefresh: () async {}))));
-  testWidgets('require review and stop a second checkout after rejection', (tester) async {
+  testWidgets('require review and stop a second checkout after rejection',
+      (tester) async {
     final billing = _Billing()..count = 1;
     await tester.pumpWidget(panel(billing, trial));
     await tester.pumpAndSettle();

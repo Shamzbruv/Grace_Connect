@@ -28,6 +28,7 @@ void main() {
       '901_1000'
     ];
     var verified = 0;
+    var ownershipChecks = 0;
     for (final (index, tier) in tiers.indexed) {
       final product = 'grace_connect_tier_$tier';
       final periods = ['monthly', 'quarterly', if (index < 5) 'annual'];
@@ -65,6 +66,11 @@ void main() {
       }));
       final billing = GooglePlayChurchBilling(client: client);
       messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'restore') {
+          expect(call.arguments, isNull);
+          ownershipChecks++;
+          return <Map<String, dynamic>>[];
+        }
         final args = call.arguments as Map;
         expect(args['productId'], product);
         if (call.method == 'catalog') {
@@ -98,6 +104,7 @@ void main() {
       }
       await client.dispose();
     }
+    expect(ownershipChecks, 25);
     expect(verified, 25);
   });
 }

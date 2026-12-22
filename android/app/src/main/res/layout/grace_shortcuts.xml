@@ -3,11 +3,20 @@
     android:background="@drawable/grace_night" android:orientation="horizontal">
     <TextView android:id="@+id/open_bible" android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="match_parent" android:gravity="center" android:textColor="#FFE0A5"
-        android:textStyle="bold" android:textSize="13sp" android:text="Bible" />
+        android:textStyle="bold" android:textSize="13sp" android:text="@string/grace_shortcut_bible"
+        android:singleLine="true" android:ellipsize="end" android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp"
+        android:drawableTop="@drawable/grace_bible" android:drawablePadding="2dp" />
     <TextView android:id="@+id/open_quiz" android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="match_parent" android:gravity="center" android:textColor="#FFFFFF"
-        android:textStyle="bold" android:textSize="13sp" android:text="Quiz" />
+        android:textStyle="bold" android:textSize="13sp" android:text="@string/grace_shortcut_quiz"
+        android:singleLine="true" android:ellipsize="end" android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp"
+        android:drawableTop="@drawable/grace_quiz" android:drawablePadding="2dp" />
     <TextView android:id="@+id/open_events" android:layout_width="0dp" android:layout_weight="1"
         android:layout_height="match_parent" android:gravity="center" android:textColor="#FFFFFF"
-        android:textStyle="bold" android:textSize="13sp" android:text="Events" />
+        android:textStyle="bold" android:textSize="13sp" android:text="@string/grace_shortcut_events"
+        android:singleLine="true" android:ellipsize="end" android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp"
+        android:drawableTop="@drawable/grace_events" android:drawablePadding="2dp" />
 </LinearLayout>

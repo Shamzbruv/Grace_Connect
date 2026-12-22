@@ -80,14 +80,18 @@ class DailyGraceService {
 
   static Future<void> initialize(GlobalKey<NavigatorState> navigatorKey,
       {String? quoteApiUrl, String? quoteApiKey, String viewerId = ''}) async {
-    if (!supportsPin && (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)) {
+    if (!supportsPin &&
+        (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS)) {
       return;
     }
     void open(dynamic value) {
       if (value is! Map) return;
       final destination = value['destination'];
       const shortcuts = {
-        'bible': '/bible', 'quiz': '/daily_bible_quiz', 'events': '/events',
+        'shortcuts': '/widget-shortcuts',
+        'bible': '/bible',
+        'quiz': '/daily_bible_quiz',
+        'events': '/events',
       };
       final route = shortcuts[destination];
       if (route != null) {
@@ -138,6 +142,12 @@ class DailyGraceService {
           'viewerId': viewerId
         });
       }
+    } on PlatformException {
+      // A missing shared container must not swallow a shortcut or verse tap.
+    } on MissingPluginException {
+      return;
+    }
+    try {
       open(await channel.invokeMethod<dynamic>('initialDestination'));
     } on PlatformException {
       // Older native hosts can still use the in-app Scripture card.

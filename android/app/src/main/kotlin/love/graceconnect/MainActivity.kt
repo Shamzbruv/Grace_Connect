@@ -17,14 +17,26 @@ class MainActivity : FlutterActivity() {
     private var playBilling: GracePlayBilling? = null
     private var videoExporter: GraceVideoExporter? = null
     private val configChannel = "love.graceconnect/config"
+    private var widgetReady = false
     private var widgetChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        widgetReady = false
         widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "love.graceconnect/home_widget").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "pinShortcuts" -> result.success(GraceShortcuts.pin(this))
+                    "pinShortcuts", "requestPin", "requestQuotePin" -> {
+                        // A launcher may reject pinning even after reporting support.
+                        val accepted = try {
+                            when (call.method) {
+                                "pinShortcuts" -> GraceShortcuts.pin(this)
+                                "requestQuotePin" -> DailyWordWidget.requestPin(this)
+                                else -> DailyGraceWidget.requestPin(this)
+                            }
+                        } catch (_: RuntimeException) { false }
+                        result.success(accepted)
+                    }
                     "style" -> {
                         getSharedPreferences("studio", 0).edit()
                             .putInt("skin", call.argument<Int>("skin") ?: 0)
@@ -50,8 +62,6 @@ class MainActivity : FlutterActivity() {
                             runOnUiThread { result.success(ok) }
                         }.start()
                     }
-                    "requestPin" -> result.success(DailyGraceWidget.requestPin(this))
-                    "requestQuotePin" -> result.success(DailyWordWidget.requestPin(this))
                     "configureQuoteWidget" -> {
                         try {
                             DailyWordWidget.configure(this, call.argument<String>("apiUrl").orEmpty(),
@@ -65,7 +75,10 @@ class MainActivity : FlutterActivity() {
                             (call.argument<Number>("count")?.toLong() ?: 0), call.argument<Boolean>("liked") == true)
                         result.success(null)
                     }
-                    "initialDestination" -> result.success(takeWidgetDestination(intent))
+                    "initialDestination" -> {
+                        widgetReady = true
+                        result.success(takeWidgetDestination(intent))
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -109,7 +122,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        takeWidgetDestination(intent)?.let { widgetChannel?.invokeMethod("open", it) }
+        if (widgetReady) takeWidgetDestination(intent)?.let { widgetChannel?.invokeMethod("open", it) }
     }
 
     override fun onResume() {
@@ -119,10 +132,13 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun takeWidgetDestination(intent: Intent?): Map<String, String>? {
-        if (intent?.action != DailyGraceWidget.ACTION) return null
+        if (intent == null || (intent.action != DailyGraceWidget.ACTION && intent.action != GraceShortcuts.ACTION)) return null
         val destination = intent.getStringExtra(DailyGraceWidget.EXTRA_DESTINATION) ?: return null
         intent.removeExtra(DailyGraceWidget.EXTRA_DESTINATION)
-        if (destination !in setOf("scripture", "community", "quote", "quiz", "bible", "events")) return null
+        if (intent.action == GraceShortcuts.ACTION) {
+            return if (destination in setOf("quiz", "bible", "events")) mapOf("destination" to destination) else null
+        }
+        if (destination !in setOf("scripture", "community", "quote")) return null
         return mapOf("destination" to destination, "reference" to
             intent.getStringExtra(DailyGraceWidget.EXTRA_REFERENCE).orEmpty().take(80),
             "like" to (destination == "quote" && DailyWordWidget.isTrustedLike(this, intent)).toString())
