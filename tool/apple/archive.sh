@@ -20,7 +20,7 @@ flutter build ios --release --config-only --no-codesign --no-pub \
   exit 4
 }
 (cd ios && pod install --deployment)
-if [[ "$1" == signing ]]; then ruby tool/apple/profiles.rb; fi
+if [[ "$1" == signing ]]; then python3 tool/apple/profiles.py; fi
 xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -sdk iphoneos \
   -configuration Release -destination generic/platform=iOS -archivePath "$archive" \
   FLUTTER_BUILD_NUMBER="$BUILD_NUMBER" FLUTTER_BUILD_NAME=2.0.4 COMPILER_INDEX_STORE_ENABLE=NO \

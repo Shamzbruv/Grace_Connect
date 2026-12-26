@@ -40,6 +40,16 @@ import native_geofence
     return true
   }
 
+  // The badge indicates new activity since the last visit, not an unread count.
+  override func applicationDidBecomeActive(_ application: UIApplication) {
+    super.applicationDidBecomeActive(application)
+    if #available(iOS 16.0, *) {
+      UNUserNotificationCenter.current().setBadgeCount(0) { _ in }
+    } else {
+      application.applicationIconBadgeNumber = 0
+    }
+  }
+
   private let videoExporter = GraceVideoExporter()
   override func application(
     _ application: UIApplication,

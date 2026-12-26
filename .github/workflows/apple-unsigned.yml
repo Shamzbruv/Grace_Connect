@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verify:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 65
     env:
       BUILD_NUMBER: '46'
@@ -25,6 +25,7 @@ jobs:
           flutter-version: '3.32.8'
           channel: stable
       - run: flutter pub get --enforce-lockfile
+      - run: python3 tool/apple/audit.py
       - run: bash tool/apple/archive.sh unsigned
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

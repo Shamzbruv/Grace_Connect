@@ -372,7 +372,9 @@ class NotificationService {
 
   Future<void> showUpdateReminder(String build) => _showLocalNotification(
         "Grace Connect update available",
-        "Tap to review the latest version on Google Play.",
+        ApplePrivateStorage.enabled
+            ? "Open Grace Connect to review the update."
+            : "Tap to review the latest version on Google Play.",
         route: "/app-update",
         type: "app_update",
         entityId: build,
@@ -435,8 +437,8 @@ class NotificationService {
         entityTable: entityTable,
         entityId: entityId,
       ),
-      title,
-      body,
+      ApplePrivateStorage.enabled ? 'Grace Connect' : title,
+      ApplePrivateStorage.enabled ? 'Open the app to see your update.' : body,
       details,
       payload: _notificationPayload(
         route: effectiveRoute,

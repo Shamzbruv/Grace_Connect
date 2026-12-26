@@ -167,6 +167,7 @@
 		};
 
 /* Begin PBXBuildFile section */
+		AABC01000000000000000002 = {isa = PBXBuildFile; fileRef = AABC01000000000000000001; };
 		AB0011223344556677889924 = {isa = PBXBuildFile; fileRef = AB0011223344556677889914; };
 		AB0011223344556677889923 = {isa = PBXBuildFile; fileRef = AB0011223344556677889913; };
 		AB0011223344556677889922 = {isa = PBXBuildFile; fileRef = AB0011223344556677889912; };
@@ -211,6 +212,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AABC01000000000000000001 /* GraceConnect.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = GraceConnect.storekit; sourceTree = SOURCE_ROOT; };
 		AB0011223344556677889914 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppleServices.swift"; sourceTree = "<group>"; };
 		AB0011223344556677889913 = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "GraceWidgets/PrivacyInfo.xcprivacy"; sourceTree = SOURCE_ROOT; };
 		AB0011223344556677889912 = {isa = PBXFileReference; lastKnownFileType = text.xml; path = "PrivacyInfo.xcprivacy"; sourceTree = "<group>"; };
@@ -269,6 +271,7 @@
 		331C8082294A63A400263BE5 /* RunnerTests */ = {
 			isa = PBXGroup;
 			children = (
+				AABC01000000000000000001 /* GraceConnect.storekit */,
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 			);
 			path = RunnerTests;
@@ -454,6 +457,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AABC01000000000000000002,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

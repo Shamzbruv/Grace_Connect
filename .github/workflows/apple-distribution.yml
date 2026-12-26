@@ -1,0 +1,88 @@
+name: Apple manual distribution
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: 'Unused App Store Connect build number for 2.0.4'
+        required: true
+        type: string
+      destination:
+        type: choice
+        required: true
+        options: [apple-signing, apple-testflight]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: grace-apple-signing
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: github.ref == 'refs/heads/prep/apple-2.0.4-46' && github.repository == 'Shamzbruv/Grace_Connect'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a successful unsigned check and protected environment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEST: ${{ inputs.destination }}
+          BUILD_NUMBER: ${{ inputs.number }}
+        run: |
+          set -euo pipefail
+          [[ "$DEST" == apple-signing || "$DEST" == apple-testflight ]]
+          [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]] && (( BUILD_NUMBER >= 46 )) || exit 2
+          gh api "repos/$GITHUB_REPOSITORY/environments/$DEST" | jq -e '
+            .deployment_branch_policy.custom_branch_policies == true and
+            any(.protection_rules[]; .type=="required_reviewers" and .prevent_self_review and (.reviewers|length)>0)'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&status=success" |
+            jq -e 'any(.workflow_runs[]; .path==".github/workflows/apple-unsigned.yml" and .head_branch=="prep/apple-2.0.4-46")'
+  export:
+    needs: gate
+    runs-on: macos-26-intel
+    timeout-minutes: 80
+    environment: ${{ inputs.destination }}
+    env:
+      BUILD_NUMBER: ${{ inputs.number }}
+      COCOAPODS_DISABLE_STATS: 'true'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile && flutter analyze --no-pub && flutter test --no-pub
+      - name: Sign, verify, export and encrypt on ephemeral runner
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DISTRIBUTION_P12_B64: ${{ secrets.DISTRIBUTION_P12_B64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          APP_PROFILE_B64: ${{ secrets.APP_PROFILE_B64 }}
+          WIDGET_PROFILE_B64: ${{ secrets.WIDGET_PROFILE_B64 }}
+          FIREBASE_PLIST_B64: ${{ secrets.FIREBASE_PLIST_B64 }}
+          MAPS_IOS_KEY: ${{ secrets.MAPS_IOS_KEY }}
+          RECIPIENT_CERT_B64: ${{ secrets.RECIPIENT_CERT_B64 }}
+        run: bash tool/apple/sign.sh >"$RUNNER_TEMP/private.log" 2>&1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: sealed-apple-${{ inputs.number }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/sealed/*.cms
+          retention-days: 1
+          if-no-files-found: error
+      - name: Upload binary only after explicit TestFlight approval
+        if: inputs.destination == 'apple-testflight'
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          PRIVATE_B64: ${{ secrets.ASC_PRIVATE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$KEY_ID" =~ ^[A-Z0-9]+$ && -n "$ISSUER_ID" && -n "$PRIVATE_B64" ]]
+          dir="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$dir"
+          key="$dir/AuthKey_${KEY_ID}.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$PRIVATE_B64" | base64 -D > "$key"
+          unset PRIVATE_B64
+          xcrun altool --upload-app -f "$RUNNER_TEMP"/export/*.ipa -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID" >"$RUNNER_TEMP/upload.log" 2>&1

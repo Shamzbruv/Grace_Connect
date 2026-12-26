@@ -1,12 +1,49 @@
-import Flutter
-import UIKit
 import XCTest
+import StoreKit
+import StoreKitTest
 
-class RunnerTests: XCTestCase {
+final class RunnerTests: XCTestCase {
+    func testPackagedIdentity() throws {
+        let host = Bundle.main
+        XCTAssertEqual(host.bundleIdentifier, "love.graceconnect")
+        let plugins = try XCTUnwrap(host.builtInPlugInsURL)
+        let widget = try XCTUnwrap(Bundle(url: plugins.appendingPathComponent("GraceWidgets.appex")))
+        XCTAssertEqual(widget.bundleIdentifier, "love.graceconnect.GraceWidgets")
+        for field in ["CFBundleVersion", "CFBundleShortVersionString"] {
+            XCTAssertEqual(host.object(forInfoDictionaryKey: field) as? String,
+                           widget.object(forInfoDictionaryKey: field) as? String)
+        }
+        XCTAssertNotNil(widget.url(forResource: "daily_grace", withExtension: "json"))
+        for target in [host, widget] {
+            XCTAssertNotNil(target.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
+        }
+        for sound in ["default", "daily", "message", "prayer", "live", "quiz"] {
+            XCTAssertNotNil(host.url(forResource: "grace_" + sound, withExtension: "wav"))
+        }
+    }
 
-  func testExample() {
-    // If you add code to the Runner application, consider adding tests here.
-    // See https://developer.apple.com/documentation/xctest for more information about using XCTest.
-  }
-
+    // No purchase, sync, transaction mutation or network billing endpoint.
+    func testLocalSubscriptionMetadata() async throws {
+        let session = try SKTestSession(configurationFileNamed: "GraceConnect")
+        defer { withExtendedLifetime(session) {} }
+        let tiers = ["0_50", "51_100", "101_150", "151_200", "201_300",
+                     "301_400", "401_500", "501_700", "701_900", "901_1000"]
+        let ids = tiers.enumerated().flatMap { index, tier in
+            (index < 5 ? ["monthly", "quarterly", "annual"] : ["monthly", "quarterly"])
+                .map { "love.graceconnect.tier_" + tier + "." + $0 }
+        }
+        let items = try await Product.products(for: ids)
+        XCTAssertEqual(Set(items.map(\.id)), Set(ids))
+        for item in items {
+            let sub = try XCTUnwrap(item.subscription)
+            XCTAssertFalse(item.displayPrice.isEmpty)
+            XCTAssertEqual(sub.subscriptionPeriod.unit, item.id.hasSuffix(".annual") ? .year : .month)
+            XCTAssertEqual(sub.subscriptionPeriod.value, item.id.hasSuffix(".quarterly") ? 3 : 1)
+            let offer = try XCTUnwrap(sub.introductoryOffer)
+            XCTAssertEqual(offer.paymentMode, .freeTrial)
+            XCTAssertEqual(offer.period.unit, .month)
+            XCTAssertEqual(offer.period.value, 1)
+            XCTAssertEqual(offer.periodCount, 1)
+        }
+    }
 }

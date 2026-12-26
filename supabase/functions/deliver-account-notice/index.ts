@@ -258,10 +258,17 @@ function fcmMessage(
     apns: {
       headers: {
         "apns-priority": "10",
+        "apns-push-type": "alert",
         "apns-collapse-id": collapseKey,
       },
       payload: {
         aps: {
+          // Keep private prayer, counselling and message text off the Lock Screen.
+          alert: {
+            title: "Grace Connect",
+            body: "Open the app to see your update.",
+          },
+          badge: 1,
           sound: sound.sound,
         },
       },
