@@ -191,3 +191,43 @@ export function checkPlayDrafts(
   }
   return { plans, trials };
 }
+
+/** Run only after the database accepts the checkout. Never replay the RPC. */
+export async function acknowledgeVerifiedPurchase(
+  original: NonNullable<ReturnType<typeof interpretPlayPurchase>>,
+  state: unknown,
+  post: () => Promise<Response>,
+  read: () => Promise<Response>,
+  wait: (ms: number) => Promise<void> = (ms) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms)),
+): Promise<boolean> {
+  const done = "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED";
+  if (state === done) return true;
+  if (!original.acknowledgementPending) return false;
+
+  // A racing restore or notification can win the write. Check even the
+  // final conflict, using the original token, before reporting success.
+  for (const delay of [250, 500, 1000]) {
+    const response = await post();
+    if (response.ok) return true;
+    if (response.status !== 409) return false;
+    await wait(delay);
+    const check = await read();
+    if (!check.ok) return false;
+    const raw: PlayPurchase = await check.json();
+    const current = interpretPlayPurchase(raw, Date.now());
+    if (
+      !current || current.product !== original.product ||
+      current.basePlanId !== original.basePlanId ||
+      current.offerId !== original.offerId ||
+      current.test !== original.test ||
+      current.accountId !== original.accountId ||
+      current.checkoutId !== original.checkoutId ||
+      current.googleState !== original.googleState ||
+      current.state !== original.state
+    ) return false;
+    if (raw.acknowledgementState === done) return true;
+    if (!current.acknowledgementPending) return false;
+  }
+  return false;
+}

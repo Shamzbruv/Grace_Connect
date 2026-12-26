@@ -12,6 +12,7 @@ import {
   serviceClient,
 } from "../_shared/grace.ts";
 import {
+  acknowledgeVerifiedPurchase,
   allowedPurchase,
   checkPlayDrafts,
   interpretPlayPurchase,
@@ -129,8 +130,9 @@ async function reconcile(
 ) {
   const headers = { Authorization: "Bearer " + await publisherToken(settings) };
   const observedAt = new Date();
+  const lookupUrl = publisherUrl + "/subscriptionsv2/tokens/" + encodeURIComponent(token);
   const lookup = await fetch(
-    publisherUrl + "/subscriptionsv2/tokens/" + encodeURIComponent(token),
+    lookupUrl,
     {
       headers,
       signal: AbortSignal.timeout(10_000),
@@ -149,8 +151,9 @@ async function reconcile(
     );
   }
 
+  const snapshot = await lookup.json();
   const purchase = interpretPlayPurchase(
-    await lookup.json(),
+    snapshot,
     observedAt.getTime(),
   );
   if (
@@ -218,22 +221,23 @@ async function reconcile(
     return;
   }
 
-  if (
-    purchase.acknowledgementPending &&
-    ["active", "grace_period"].includes(purchase.state)
-  ) {
-    const acknowledgement = await fetch(
-      publisherUrl + "/subscriptions/" + encodeURIComponent(purchase.product) +
-        "/tokens/" + encodeURIComponent(token) + ":acknowledge",
-      {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: "{}",
-        signal: AbortSignal.timeout(10_000),
-      },
+  if (["active", "grace_period"].includes(purchase.state)) {
+    const confirmed = await acknowledgeVerifiedPurchase(
+      purchase,
+      snapshot.acknowledgementState,
+      () => fetch(
+        publisherUrl + "/subscriptions/" + encodeURIComponent(purchase.product) +
+          "/tokens/" + encodeURIComponent(token) + ":acknowledge",
+        {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: "{}",
+          signal: AbortSignal.timeout(10_000),
+        },
+      ),
+      () => fetch(lookupUrl, { headers, signal: AbortSignal.timeout(10_000) }),
     );
-    // A concurrent restore or notification may have acknowledged it already.
-    if (!acknowledgement.ok && acknowledgement.status !== 409) {
+    if (!confirmed) {
       throw new BillingError(
         "Google Play is still confirming the purchase. Please try Restore purchases.",
         503,
