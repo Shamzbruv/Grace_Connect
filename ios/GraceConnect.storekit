@@ -1,0 +1,678 @@
+{
+  "identifier": "GCAppleSandbox46",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_failTransactionsEnabled": false
+  },
+  "subscriptionGroups": [
+    {
+      "id": "46001",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Church access"
+        }
+      ],
+      "name": "Church access",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 10,
+          "internalID": "80000",
+          "introductoryOffer": {
+            "internalID": "90000",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "0–50 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_0_50.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "0–50 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 10,
+          "internalID": "80001",
+          "introductoryOffer": {
+            "internalID": "90001",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "0–50 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_0_50.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "0–50 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 10,
+          "internalID": "80002",
+          "introductoryOffer": {
+            "internalID": "90002",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "0–50 members · annual",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_0_50.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "0–50 members · annual",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 9,
+          "internalID": "80003",
+          "introductoryOffer": {
+            "internalID": "90003",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "51–100 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_51_100.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "51–100 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 9,
+          "internalID": "80004",
+          "introductoryOffer": {
+            "internalID": "90004",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "51–100 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_51_100.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "51–100 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 9,
+          "internalID": "80005",
+          "introductoryOffer": {
+            "internalID": "90005",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "51–100 members · annual",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_51_100.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "51–100 members · annual",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 8,
+          "internalID": "80006",
+          "introductoryOffer": {
+            "internalID": "90006",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "101–150 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_101_150.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "101–150 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 8,
+          "internalID": "80007",
+          "introductoryOffer": {
+            "internalID": "90007",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "101–150 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_101_150.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "101–150 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 8,
+          "internalID": "80008",
+          "introductoryOffer": {
+            "internalID": "90008",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "101–150 members · annual",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_101_150.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "101–150 members · annual",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 7,
+          "internalID": "80009",
+          "introductoryOffer": {
+            "internalID": "90009",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "151–200 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_151_200.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "151–200 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 7,
+          "internalID": "80010",
+          "introductoryOffer": {
+            "internalID": "90010",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "151–200 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_151_200.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "151–200 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 7,
+          "internalID": "80011",
+          "introductoryOffer": {
+            "internalID": "90011",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "151–200 members · annual",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_151_200.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "151–200 members · annual",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 6,
+          "internalID": "80012",
+          "introductoryOffer": {
+            "internalID": "90012",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "201–300 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_201_300.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "201–300 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 6,
+          "internalID": "80013",
+          "introductoryOffer": {
+            "internalID": "90013",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "201–300 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_201_300.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "201–300 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 6,
+          "internalID": "80014",
+          "introductoryOffer": {
+            "internalID": "90014",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "201–300 members · annual",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_201_300.annual",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "201–300 members · annual",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 5,
+          "internalID": "80015",
+          "introductoryOffer": {
+            "internalID": "90015",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "301–400 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_301_400.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "301–400 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 5,
+          "internalID": "80016",
+          "introductoryOffer": {
+            "internalID": "90016",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "301–400 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_301_400.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "301–400 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 4,
+          "internalID": "80017",
+          "introductoryOffer": {
+            "internalID": "90017",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "401–500 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_401_500.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "401–500 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 4,
+          "internalID": "80018",
+          "introductoryOffer": {
+            "internalID": "90018",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "401–500 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_401_500.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "401–500 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "80019",
+          "introductoryOffer": {
+            "internalID": "90019",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "501–700 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_501_700.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "501–700 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "80020",
+          "introductoryOffer": {
+            "internalID": "90020",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "501–700 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_501_700.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "501–700 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "80021",
+          "introductoryOffer": {
+            "internalID": "90021",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "701–900 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_701_900.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "701–900 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "80022",
+          "introductoryOffer": {
+            "internalID": "90022",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "701–900 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_701_900.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "701–900 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "80023",
+          "introductoryOffer": {
+            "internalID": "90023",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "901–1000 members · monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_901_1000.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "901–1000 members · monthly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "0.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "80024",
+          "introductoryOffer": {
+            "internalID": "90024",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1M"
+          },
+          "localizations": [
+            {
+              "description": "Church access for the selected membership range.",
+              "displayName": "901–1000 members · quarterly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "love.graceconnect.tier_901_1000.quarterly",
+          "recurringSubscriptionPeriod": "P3M",
+          "referenceName": "901–1000 members · quarterly",
+          "subscriptionGroupID": "46001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

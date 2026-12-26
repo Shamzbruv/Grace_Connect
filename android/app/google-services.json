@@ -45,13 +45,6 @@
             {
               "client_id": "47100126669-hrbi86pb9nm3oefuochj1dfbqd7ia006.apps.googleusercontent.com",
               "client_type": 3
-            },
-            {
-              "client_id": "47100126669-0k1eobdp3dnmmtpi9uth7ot3d61oe186.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.example.graceconnect"
-              }
             }
           ]
         }

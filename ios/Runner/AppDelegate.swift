@@ -8,6 +8,7 @@ import native_geofence
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  private let appleServices = AppleServices()
   private var widgetChannel: FlutterMethodChannel?
   private var widgetReady = false
   private var pendingRoute: [String: String]?
@@ -57,6 +58,7 @@ import native_geofence
     }
     GeneratedPluginRegistrant.register(with: self)
     if let controller = window?.rootViewController as? FlutterViewController {
+      appleServices.register(controller.binaryMessenger)
       if let url = launchOptions?[.url] as? URL { pendingRoute = widgetRoute(url) }
       let group = "group." + (Bundle.main.bundleIdentifier ?? "") + ".widgets"
       widgetChannel = FlutterMethodChannel(name: "love.graceconnect/home_widget", binaryMessenger: controller.binaryMessenger)

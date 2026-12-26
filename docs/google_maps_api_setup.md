@@ -9,7 +9,7 @@ Updated on 2026-07-14:
 - Enabled API Keys API, Maps SDK for Android, Maps SDK for iOS, Maps JavaScript API, Places API, and Geocoding API.
 - `GraceConnect Android Maps SDK` is restricted to Android apps and allows Maps SDK for Android, Places API, Places API (New), and Geocoding API.
 - The Android Maps key currently allows package `love.graceconnect` with the debug SHA-1, upload/release SHA-1, and Firebase-recorded Play App Signing SHA-1.
-- Created `GraceConnect iOS Maps SDK`, restricted to bundle ID `com.example.graceconnect` and Maps SDK for iOS only.
+- Recheck the existing `GraceConnect iOS Maps SDK` restriction before distribution. It must allow bundle ID `love.graceconnect` and Maps SDK for iOS only.
 - Added the new native key strings to ignored local config files: `android/local.properties` and `ios/Flutter/MapsKeys.xcconfig`.
 
 ## APIs this app uses
@@ -61,7 +61,7 @@ AndroidManifest.xml, or public docs.
 iOS Maps key:
 
 - Application restriction: iOS apps
-- Bundle ID: `com.example.graceconnect`
+- Bundle ID: `love.graceconnect`
 - API restriction: Maps SDK for iOS
 - Local config: copy `ios/Flutter/MapsKeys.xcconfig.example` to `ios/Flutter/MapsKeys.xcconfig` and set `GOOGLE_MAPS_API_KEY_IOS=...`
 

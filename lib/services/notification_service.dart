@@ -1,3 +1,4 @@
+import 'apple_private_storage.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -249,11 +250,19 @@ class NotificationService {
     } catch (_) {
       await Firebase.initializeApp();
     }
+    if (ApplePrivateStorage.enabled) {
+      // Foreground delivery is presented exactly once by the local handler.
+      await _messaging.setForegroundNotificationPresentationOptions(
+          alert: false, badge: false, sound: false);
+    }
     await _messaging.setAutoInitEnabled(true);
 
     const AndroidInitializationSettings androidInit =
         AndroidInitializationSettings('ic_stat_grace_connect');
     const DarwinInitializationSettings iosInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestSoundPermission: false,
+      requestBadgePermission: false,
       defaultPresentAlert: true,
       defaultPresentBadge: true,
       defaultPresentSound: true,
@@ -315,7 +324,7 @@ class NotificationService {
     _tokenRefreshSubscription = _messaging.onTokenRefresh.listen(
       (token) => unawaited(_refreshPushRegistration(token)),
       onError: (Object error) {
-        debugPrint('FCM token refresh listener failed: $error');
+        debugPrint('FCM token refresh listener failed: ${error.runtimeType}');
       },
     );
     _initialized = true;
@@ -336,6 +345,9 @@ class NotificationService {
 
     const androidInit = AndroidInitializationSettings('ic_stat_grace_connect');
     const iosInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestSoundPermission: false,
+      requestBadgePermission: false,
       defaultPresentAlert: true,
       defaultPresentBadge: true,
       defaultPresentSound: true,
@@ -554,7 +566,7 @@ class NotificationService {
       if (canUsePush) {
         await _requestLocalNotificationPermission();
       }
-      await _ensureLocationPermissionPrompt();
+      if (!ApplePrivateStorage.enabled) await _ensureLocationPermissionPrompt();
     }
 
     await _seedStartupNotificationPreferences(
@@ -598,7 +610,7 @@ class NotificationService {
         debugPrint('Location permission permanently denied.');
       }
     } catch (error) {
-      debugPrint('Location permission prompt skipped: $error');
+      debugPrint('Location permission prompt skipped: ${error.runtimeType}');
     }
   }
 
@@ -619,7 +631,8 @@ class NotificationService {
       await _markNotificationPayloadHandled(payload);
       await _cancelNotificationForPayload(payload);
     } catch (error) {
-      debugPrint('Notification read state will retry later: $error');
+      debugPrint(
+          'Notification read state will retry later: ${error.runtimeType}');
     }
   }
 
@@ -641,7 +654,10 @@ class NotificationService {
     await _localNotifications.initialize(
       const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_grace_connect'),
-        iOS: DarwinInitializationSettings(),
+        iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestSoundPermission: false,
+            requestBadgePermission: false),
       ),
       onDidReceiveNotificationResponse: (response) {
         unawaited(_handleNotificationTapPayload(response.payload));
@@ -659,7 +675,7 @@ class NotificationService {
       try {
         navigator.pushNamed(cleanRoute);
       } catch (error) {
-        debugPrint('Notification route failed ($cleanRoute): $error');
+        debugPrint('Notification route failed : ${error.runtimeType}');
       }
     }
 
@@ -1009,7 +1025,7 @@ class NotificationService {
         );
       }
     } catch (error) {
-      debugPrint('Topic notification request failed: $error');
+      debugPrint('Topic notification request failed: ${error.runtimeType}');
     }
   }
 
@@ -1038,10 +1054,10 @@ class NotificationService {
       ).timeout(const Duration(seconds: 12));
       final data = response.data;
       if (data is Map && data['ok'] == false) {
-        debugPrint('Membership $event push queued with warning: $data');
+        debugPrint('Membership $event push queued with warning');
       }
     } catch (error) {
-      debugPrint('Membership $event push skipped: $error');
+      debugPrint('Membership $event push skipped: ${error.runtimeType}');
     }
   }
 
@@ -1158,7 +1174,8 @@ class NotificationService {
         }
       },
       onError: (error) {
-        debugPrint('Notification foreground watch failed: $error');
+        debugPrint(
+            'Notification foreground watch failed: ${error.runtimeType}');
       },
     );
   }
@@ -1205,7 +1222,8 @@ class NotificationService {
         await _showAndTrackNotification(notification);
       }
     } catch (error) {
-      debugPrint('Unread notification reminder check failed: $error');
+      debugPrint(
+          'Unread notification reminder check failed: ${error.runtimeType}');
     }
   }
 
@@ -1253,7 +1271,17 @@ class NotificationService {
   }
 
   Future<String?> getFCMToken() async {
-    return await _messaging.getToken();
+    if (ApplePrivateStorage.enabled) {
+      for (final delay in [0, 250, 500, 1000, 2000]) {
+        if (delay > 0)
+          await Future<void>.delayed(Duration(milliseconds: delay));
+        if ((await _messaging.getAPNSToken())?.isNotEmpty == true)
+          return _messaging.getToken();
+      }
+      // onTokenRefresh and the next sync handle delayed APNs registration.
+      return null;
+    }
+    return _messaging.getToken();
   }
 
   Future<bool> subscribeToTopic(String topic) async {
@@ -1262,10 +1290,10 @@ class NotificationService {
     try {
       await _messaging.subscribeToTopic(cleanTopic);
       await _rememberTopicSubscription(cleanTopic, subscribed: true);
-      debugPrint('Subscribed to topic: $cleanTopic');
+      debugPrint('Subscribed to topic');
       return true;
     } catch (error) {
-      debugPrint('Topic subscription deferred ($cleanTopic): $error');
+      debugPrint('Topic subscription deferred : ${error.runtimeType}');
       return false;
     }
   }
@@ -1276,10 +1304,10 @@ class NotificationService {
     try {
       await _messaging.unsubscribeFromTopic(cleanTopic);
       await _rememberTopicSubscription(cleanTopic, subscribed: false);
-      debugPrint('Unsubscribed from topic: $cleanTopic');
+      debugPrint('Unsubscribed from topic');
       return true;
     } catch (error) {
-      debugPrint('Topic unsubscribe deferred ($cleanTopic): $error');
+      debugPrint('Topic unsubscribe deferred : ${error.runtimeType}');
       return false;
     }
   }
@@ -1352,7 +1380,8 @@ class NotificationService {
     try {
       await unsubscribeAlwaysOnTopics();
     } catch (error) {
-      debugPrint('Signed-out push cleanup will retry next launch: $error');
+      debugPrint(
+          'Signed-out push cleanup will retry next launch: ${error.runtimeType}');
     }
   }
 
@@ -1416,7 +1445,8 @@ class NotificationService {
           await prefs.setStringList(_subscribedTopicsKey, sortedTopics);
         }
       } catch (error) {
-        debugPrint('Push topic state persistence skipped: $error');
+        debugPrint(
+            'Push topic state persistence skipped: ${error.runtimeType}');
       }
     });
     return _topicPersistenceChain;
@@ -1425,7 +1455,11 @@ class NotificationService {
   Future<_PushInstallationCredentials> _installationCredentials() async {
     final prefs = await SharedPreferences.getInstance();
     var installationId = prefs.getString(_installationIdKey)?.trim() ?? '';
-    var unregisterSecret = prefs.getString(_unregisterSecretKey)?.trim() ?? '';
+    var unregisterSecret = (ApplePrivateStorage.enabled
+                ? await ApplePrivateStorage.read(_unregisterSecretKey)
+                : prefs.getString(_unregisterSecretKey))
+            ?.trim() ??
+        '';
     final uuidPattern = RegExp(
       r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$',
     );
@@ -1435,7 +1469,11 @@ class NotificationService {
     }
     if (unregisterSecret.length < 20) {
       unregisterSecret = '${const Uuid().v4()}${const Uuid().v4()}';
-      await prefs.setString(_unregisterSecretKey, unregisterSecret);
+      if (ApplePrivateStorage.enabled) {
+        await ApplePrivateStorage.write(_unregisterSecretKey, unregisterSecret);
+      } else {
+        await prefs.setString(_unregisterSecretKey, unregisterSecret);
+      }
     }
     return _PushInstallationCredentials(
       installationId: installationId,
@@ -1531,7 +1569,8 @@ class NotificationService {
       ).timeout(const Duration(seconds: 8));
       return result == true;
     } catch (error) {
-      debugPrint('Membership push capability check failed closed: $error');
+      debugPrint(
+          'Membership push capability check failed closed: ${error.runtimeType}');
       return false;
     }
   }
@@ -1596,7 +1635,7 @@ class NotificationService {
     if (kIsWeb || _supabase.auth.currentUser == null) return false;
 
     try {
-      final cleanToken = (token ?? await _messaging.getToken())?.trim() ?? '';
+      final cleanToken = (token ?? await getFCMToken())?.trim() ?? '';
       if (cleanToken.isEmpty) return false;
       final credentials = await _installationCredentials();
       final packageInfo = await PackageInfo.fromPlatform();
@@ -1616,10 +1655,15 @@ class NotificationService {
         _registeredUserKey,
         _supabase.auth.currentUser!.id,
       );
-      await prefs.setString(_registeredTokenKey, cleanToken);
+      if (ApplePrivateStorage.enabled) {
+        await ApplePrivateStorage.write(_registeredTokenKey, cleanToken);
+      } else {
+        await prefs.setString(_registeredTokenKey, cleanToken);
+      }
       return true;
     } catch (error) {
-      debugPrint('Push device registration unavailable; using topics: $error');
+      debugPrint(
+          'Push device registration unavailable; using topics: ${error.runtimeType}');
       return false;
     }
   }
@@ -1628,9 +1672,12 @@ class NotificationService {
     if (kIsWeb) return false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final currentToken = (await _messaging.getToken())?.trim() ?? '';
-      final rememberedToken =
-          prefs.getString(_registeredTokenKey)?.trim() ?? '';
+      final currentToken = (await getFCMToken())?.trim() ?? '';
+      final rememberedToken = (ApplePrivateStorage.enabled
+                  ? await ApplePrivateStorage.read(_registeredTokenKey)
+                  : prefs.getString(_registeredTokenKey))
+              ?.trim() ??
+          '';
       final candidateTokens = {currentToken, rememberedToken}
         ..removeWhere((token) => token.isEmpty);
       if (candidateTokens.isEmpty) return false;
@@ -1647,10 +1694,16 @@ class NotificationService {
         ).timeout(const Duration(seconds: 8));
         disabled = disabled || result == true;
       }
-      if (disabled) await prefs.remove(_registeredTokenKey);
+      if (disabled) {
+        if (ApplePrivateStorage.enabled) {
+          await ApplePrivateStorage.remove(_registeredTokenKey);
+        } else {
+          await prefs.remove(_registeredTokenKey);
+        }
+      }
       return disabled;
     } catch (error) {
-      debugPrint('Push device unregister skipped: $error');
+      debugPrint('Push device unregister skipped: ${error.runtimeType}');
       return false;
     }
   }
@@ -1713,7 +1766,7 @@ class NotificationService {
         'isIgnoringBatteryOptimizations',
       );
     } catch (error) {
-      debugPrint('Battery optimization check skipped: $error');
+      debugPrint('Battery optimization check skipped: ${error.runtimeType}');
       return null;
     }
   }
@@ -1725,7 +1778,7 @@ class NotificationService {
         'openBatteryOptimizationSettings',
       );
     } catch (error) {
-      debugPrint('Battery optimization settings failed: $error');
+      debugPrint('Battery optimization settings failed: ${error.runtimeType}');
     }
   }
 

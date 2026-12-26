@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>FirebaseAppDelegateProxyEnabled</key>
+    <true/>
+    <key>GOOGLE_ANALYTICS_IDFA_COLLECTION_ENABLED</key>
+    <false/>
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleExecutable</key>
@@ -52,21 +56,19 @@
     <key>UIBackgroundModes</key>
     <array>
         <string>location</string>
-        <string>fetch</string>
+
         <string>remote-notification</string>
     </array>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Grace Connect uses your location to automatically mark you present at church during services.</string>
+    <string>When you choose attendance, Grace Connect checks whether you are at your church during a service.</string>
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>Grace Connect uses your location to automatically mark you present at church during services.</string>
+    <string>If you enable automatic attendance, Grace Connect detects arrival at and departure from church during services even when the app is closed. You can turn this off in Settings.</string>
     <key>NSCameraUsageDescription</key>
     <string>Grace Connect needs access to the camera to allow you to take photos for your profile and the community feed.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Grace Connect needs microphone access to record voice notes and media for secure messages.</string>
+    <string>Grace Connect needs microphone access to record voice notes and media you choose to send in messages.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Grace Connect needs access to your photo library to allow you to upload photos for your profile and the community feed.</string>
-    <key>NSPhotoLibraryAddUsageDescription</key>
-    <string>Grace Connect may save media you create or receive when you choose to keep it.</string>
     <key>NSCalendarsUsageDescription</key>
     <string>Grace Connect accesses your calendar only when you choose to add or update an event reminder.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>

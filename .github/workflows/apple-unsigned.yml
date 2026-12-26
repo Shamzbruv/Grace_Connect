@@ -1,0 +1,38 @@
+name: Apple unsigned verification
+on:
+  push:
+    branches: [prep/apple-2.0.4-46]
+    paths-ignore: ['**/*.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apple-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 65
+    env:
+      BUILD_NUMBER: '46'
+      COCOAPODS_DISABLE_STATS: 'true'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.32.8'
+          channel: stable
+      - run: flutter pub get --enforce-lockfile
+      - run: bash tool/apple/archive.sh unsigned
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: apple-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification.txt
+          if-no-files-found: error
+          retention-days: 3
+      - if: ${{ !cancelled() }}
+        run: flutter analyze --no-pub
+      - if: ${{ !cancelled() }}
+        run: flutter test --no-pub

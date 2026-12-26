@@ -198,7 +198,11 @@ Future<bool> openExperienceStore(AppExperienceController controller) async {
   final uri = Uri.tryParse(url);
   if (uri == null ||
       uri.scheme != 'https' ||
-      !{'play.google.com', 'apps.apple.com'}.contains(uri.host)) {
+      uri.userInfo.isNotEmpty ||
+      uri.hasPort ||
+      (defaultTargetPlatform == TargetPlatform.iOS
+          ? uri.host != 'apps.apple.com'
+          : !{'play.google.com', 'apps.apple.com'}.contains(uri.host))) {
     return false;
   }
   try {

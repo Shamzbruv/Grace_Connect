@@ -146,3 +146,7 @@ verify_jwt = false
 # Mobile requests verify the Supabase user; Pub/Sub requests verify Google's OIDC token.
 [functions.google-play-church-billing]
 verify_jwt = false
+
+# Sandbox only. V2 messages use Apple JWS. Mobile clients require a Supabase user.
+[functions.apple-church-sandbox]
+verify_jwt = false

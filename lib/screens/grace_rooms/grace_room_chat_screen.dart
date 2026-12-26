@@ -6,6 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/bible_service.dart';
+import '../../services/moderation_service.dart';
+import '../../services/room_safety.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/grace_rooms_service.dart';
 import '../../widgets/ui/app_scaffold.dart';
 
@@ -37,10 +40,81 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
   int _messageRevision = 0;
   bool _messageLoadFailed = false;
   bool _sending = false;
+  final _safety = ModerationService();
+  Set<String>? _blocked;
+  bool _safetyFailed = false;
+  DateTime? _lastSent;
+
+  Future<void> _loadBlocks() async {
+    try {
+      final ids = await _safety.blockedUserIds();
+      if (mounted)
+        setState(() {
+          _blocked = ids;
+          _safetyFailed = false;
+        });
+    } catch (_) {
+      if (mounted) setState(() => _safetyFailed = true);
+    }
+  }
+
+  void _notice(String value) {
+    if (mounted)
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  Future<void> _moderate(GraceRoomMessage message, String action) async {
+    if (Supabase.instance.client.auth.currentUser == null) {
+      _notice('Sign in to continue.');
+      return;
+    }
+    try {
+      if (action == 'block' && message.authorId.isNotEmpty) {
+        await _safety.blockUser(
+            churchId: ModerationService.globalScopeId,
+            blockedUserId: message.authorId);
+        if (mounted)
+          setState(() => _blocked = {...?_blocked, message.authorId});
+        _notice('Blocked. Their room messages are hidden.');
+        return;
+      }
+      final reason = await showDialog<String>(
+          context: context,
+          builder: (ctx) =>
+              SimpleDialog(title: const Text('Report room message'), children: [
+                const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                        'Reporting shares this message privately with moderators for review.')),
+                for (final reason in ModerationService.reportReasons)
+                  SimpleDialogOption(
+                      onPressed: () => Navigator.pop(ctx, reason),
+                      child: Text(reason)),
+                SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel'))
+              ]));
+      if (reason == null || !mounted) return;
+      await _safety.reportContent(
+          churchId: ModerationService.globalScopeId,
+          contentType: 'grace_room_message',
+          contentId: message.id,
+          reportedUserId: message.authorId.isEmpty ? null : message.authorId,
+          reason: reason,
+          description: message.body,
+          metadata: {'room_id': message.roomId});
+      _notice('Report submitted for review.');
+    } catch (_) {
+      _notice(
+          'Unable to complete this action. Please retry or contact support.');
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadBlocks());
     WidgetsBinding.instance.addObserver(this);
     _roomFuture = _service.fetchRoom(widget.roomId);
     _roomStream = _service.watchRoom(widget.roomId);
@@ -151,17 +225,29 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
     final body = _messageController.text.trim();
     if (body.isEmpty) return;
 
+    final warning = roomSafetyWarning(body);
+    if (warning != null) {
+      _notice(warning);
+      return;
+    }
+    if (_lastSent != null &&
+        DateTime.now().difference(_lastSent!) < const Duration(seconds: 3)) {
+      _notice('Please wait a moment before sending another message.');
+      return;
+    }
     setState(() => _sending = true);
     try {
       await _service.sendMessage(roomId: widget.roomId, body: body);
       if (!mounted) return;
+      _lastSent = DateTime.now();
       _messageController.clear();
       await _refreshMessages();
       _scrollToLatest(force: true);
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not send message: $error')),
+        const SnackBar(
+            content: Text('Could not send your message. Please retry.')),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -188,7 +274,17 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
               Expanded(
                 child: Builder(
                   builder: (context) {
-                    final messages = _fallbackMessages;
+                    if (_safetyFailed)
+                      return Center(
+                          child: TextButton(
+                              onPressed: _loadBlocks,
+                              child: const Text('Retry loading block list')));
+                    final blocked = _blocked;
+                    if (blocked == null)
+                      return const Center(child: CircularProgressIndicator());
+                    final messages = _fallbackMessages
+                        .where((m) => !blocked.contains(m.authorId))
+                        .toList();
                     final currentUserId =
                         Supabase.instance.client.auth.currentUser?.id;
                     final notice = _messageLoadFailed && messages.isEmpty
@@ -256,6 +352,22 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(message.body),
+                                    if (!isMine)
+                                      PopupMenuButton<String>(
+                                        tooltip: 'Report or block',
+                                        onSelected: (value) =>
+                                            _moderate(message, value),
+                                        itemBuilder: (_) => [
+                                          const PopupMenuItem(
+                                              value: 'report',
+                                              child: Text('Report message')),
+                                          if (message.authorId.isNotEmpty)
+                                            const PopupMenuItem(
+                                                value: 'block',
+                                                child:
+                                                    Text('Block participant')),
+                                        ],
+                                      ),
                                   ],
                                 ),
                               ),
@@ -279,8 +391,20 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                           minLines: 1,
                           maxLines: 4,
                           textInputAction: TextInputAction.newline,
-                          decoration: const InputDecoration(
-                            hintText: 'Message anonymously',
+                          decoration: InputDecoration(
+                            hintText: 'Share encouragement',
+                            suffixIcon: IconButton(
+                                tooltip: 'Community guidelines',
+                                onPressed: () async {
+                                  try {
+                                    if (await launchUrl(Uri.https(
+                                        'www.graceconnect.love',
+                                        '/community-guidelines.html'))) return;
+                                  } catch (_) {}
+                                  _notice(
+                                      'Visit graceconnect.love/community-guidelines.html');
+                                },
+                                icon: const Icon(Icons.shield_outlined)),
                             prefixIcon: Icon(Icons.lock_outline),
                           ),
                         ),
@@ -291,8 +415,10 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                         // IconButton as its foreground, which in light mode painted a
                         // near-black icon on the near-black primary background.
                         style: IconButton.styleFrom(
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          foregroundColor:
+                              Theme.of(context).colorScheme.onPrimary,
                         ),
                         tooltip: 'Send',
                         onPressed: _sending ? null : _sendMessage,

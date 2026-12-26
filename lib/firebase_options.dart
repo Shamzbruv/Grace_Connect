@@ -15,7 +15,7 @@ import 'package:flutter/foundation.dart'
 /// );
 /// ```
 class DefaultFirebaseOptions {
-  static FirebaseOptions get currentPlatform {
+  static FirebaseOptions? get currentPlatform {
     if (kIsWeb) {
       return web;
     }
@@ -23,7 +23,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        return ios;
+        return null; // Native Firebase reads the validated, local iOS plist.
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -63,15 +63,5 @@ class DefaultFirebaseOptions {
     projectId: 'graceconnect-9a97c',
     storageBucket: 'graceconnect-9a97c.firebasestorage.app',
     measurementId: 'G-EF92D44WSB',
-  );
-
-  static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCpvkxqm00jroFB19ifSh9slEJ4DBQOfZE',
-    appId: '1:47100126669:ios:dbd497750ab61d6ea65084',
-    messagingSenderId: '47100126669',
-    projectId: 'graceconnect-9a97c',
-    storageBucket: 'graceconnect-9a97c.firebasestorage.app',
-    measurementId: 'G-EF92D44WSB',
-    iosBundleId: 'com.example.graceconnect',
   );
 }

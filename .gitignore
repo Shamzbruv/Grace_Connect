@@ -79,3 +79,13 @@ build_log.txt
 # Local Flutter plugin Gradle state
 **/.gradle/
 android/.kotlin/
+
+# Local Apple project configuration and protected build material
+**/GoogleService-Info.plist
+**/MapsKeys.xcconfig
+*.p8
+*.p12
+*.mobileprovision
+*.ipa
+*.xcarchive/
+*.cer

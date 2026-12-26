@@ -135,20 +135,31 @@ class _PlayUpdateScreenState extends State<PlayUpdateScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Update Grace Connect')),
-        body: ListView(padding: const EdgeInsets.all(24), children: [
-          Text(message),
-          const SizedBox(height: 16),
-          FilledButton(
-              onPressed: busy ? null : update,
-              child: Text(ready ? 'Restart and install' : 'Check for update')),
-          TextButton(
-              onPressed: openStore, child: const Text('Open Google Play')),
-          const Text(
-              'To keep Grace Connect updated, open its Play Store page and enable auto-update from the menu.'),
-        ]),
-      );
+  Widget build(BuildContext context) => !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.iOS
+      ? Scaffold(
+          appBar: AppBar(title: const Text('Update Grace Connect')),
+          body: const SafeArea(
+              child: SingleChildScrollView(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                      'Open the App Store, tap your profile and check for Grace Connect updates. For beta builds, check TestFlight.'))),
+        )
+      : Scaffold(
+          appBar: AppBar(title: const Text('Update Grace Connect')),
+          body: ListView(padding: const EdgeInsets.all(24), children: [
+            Text(message),
+            const SizedBox(height: 16),
+            FilledButton(
+                onPressed: busy ? null : update,
+                child:
+                    Text(ready ? 'Restart and install' : 'Check for update')),
+            TextButton(
+                onPressed: openStore, child: const Text('Open Google Play')),
+            const Text(
+                'To keep Grace Connect updated, open its Play Store page and enable auto-update from the menu.'),
+          ]),
+        );
 }
 
 abstract interface class PolicyInbox {

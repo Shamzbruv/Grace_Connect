@@ -46,7 +46,13 @@ class _WidgetStudioScreenState extends State<WidgetStudioScreen> {
     super.didChangeDependencies();
     if (!initializedDevice) {
       initializedDevice = true;
-      if (apple) {
+      if (isLocalPreview) {
+        device = Uri.base.queryParameters['device'] == 'ipad'
+            ? StudioDevice.ipad
+            : Uri.base.queryParameters['device'] == 'android'
+                ? StudioDevice.android
+                : StudioDevice.iphone;
+      } else if (apple) {
         device = MediaQuery.sizeOf(context).shortestSide >= 600
             ? StudioDevice.ipad
             : StudioDevice.iphone;

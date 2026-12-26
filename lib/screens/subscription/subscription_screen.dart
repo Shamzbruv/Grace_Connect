@@ -13,6 +13,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/app_bottom_menu.dart';
 import '../../widgets/ui/app_scaffold.dart';
 import 'google_play_subscription_panel.dart';
+import 'apple_access.dart';
 
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key});
@@ -424,6 +425,9 @@ class _SubscriptionBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      return AppleAccess(management: management, refresh: onRefresh);
+    }
     final tier = management.calculatedTier;
     final subscription = management.subscription;
     final openRequest = management.openRequest;
@@ -1128,6 +1132,9 @@ class _BillingDisclosure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      return AppleAccess(management: management, refresh: onRefresh);
+    }
     final tier = management.calculatedTier;
     final subscription = management.subscription;
     final accessThrough = subscription?.currentPeriodEnd;

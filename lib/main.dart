@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
+import 'services/apple_private_storage.dart';
 import 'providers/theme_provider.dart';
 import 'theme/app_theme.dart';
 import 'screens/dashboard/variants/admin_dashboard.dart';
@@ -150,7 +151,10 @@ Future<void> main() async {
   await Supabase.initialize(
     url: _supabaseUrl,
     anonKey: _supabasePublishableKey,
-    authOptions: const FlutterAuthClientOptions(
+    authOptions: FlutterAuthClientOptions(
+      localStorage: ApplePrivateStorage.enabled
+          ? ApplePrivateStorage(_supabaseUrl)
+          : null,
       authFlowType: AuthFlowType.pkce,
       detectSessionInUri: true,
     ),
@@ -200,6 +204,23 @@ Future<void> _initializeAndroidMaps() async {
 
 Future<void> _configureCrashReporting() async {
   if (kIsWeb) return;
+  if (ApplePrivateStorage.enabled) {
+    // Do not forward request bodies, URLs or Supabase error details.
+    FlutterError.onError = (details) {
+      unawaited(FirebaseCrashlytics.instance.recordError(
+        details.exception.runtimeType.toString(),
+        details.stack,
+        fatal: !SupabaseResilience.isTransientNetworkError(details.exception),
+      ));
+    };
+    PlatformDispatcher.instance.onError = (error, stack) {
+      unawaited(FirebaseCrashlytics.instance.recordError(
+          error.runtimeType.toString(), stack,
+          fatal: !SupabaseResilience.isTransientNetworkError(error)));
+      return true;
+    };
+    return;
+  }
   FlutterError.onError = (details) {
     if (SupabaseResilience.isTransientNetworkError(details.exception)) {
       unawaited(
@@ -289,14 +310,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     try {
       await Supabase.instance.client.auth.refreshSession();
     } catch (error) {
-      debugPrint('Session refresh on resume skipped: $error');
+      debugPrint('Session refresh on resume skipped: ${error.runtimeType}');
     }
 
     if (!mounted) return;
     try {
       final roleProvider = context.read<UserRoleProvider>();
       await roleProvider.refreshProfile();
-      if (!kIsWeb) {
+      if (!kIsWeb && defaultTargetPlatform != TargetPlatform.iOS) {
         await FirebaseCrashlytics.instance.setCustomKey(
           'church_id',
           roleProvider.user?.placeId ?? '',
@@ -311,7 +332,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         );
       }
     } catch (error) {
-      debugPrint('Profile refresh on resume skipped: $error');
+      debugPrint('Profile refresh on resume skipped: ${error.runtimeType}');
     }
 
     if (!kIsWeb) {

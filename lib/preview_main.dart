@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'models/bible_data.dart';
 import 'models/church_subscription_management.dart';
+import 'screens/subscription/apple_access.dart';
 import 'screens/account_updates.dart';
 import 'services/google_play_church_billing.dart';
 import 'models/event_model.dart';
@@ -48,20 +49,23 @@ class Review extends StatefulWidget {
 
 class _ReviewState extends State<Review> {
   bool dark = false, reduced = false;
+  bool get apple => Uri.base.queryParameters['device'] != 'android';
   double scale = 1, width = 840;
   late final lightTheme = AppTheme.lightTheme;
   late final darkTheme = AppTheme.darkTheme;
   final navigator = GlobalKey<NavigatorState>();
   static final sizes = <double, String>{
     320.0: 'Compact',
-    390.0: 'Phone',
+    390.0: 'iPhone',
     430.0: 'Large',
     676.0: 'Fold',
-    840.0: 'Tablet'
+    840.0: 'iPad'
   };
   @override
   void initState() {
     super.initState();
+    if (kIsWeb && apple)
+      width = Uri.base.queryParameters['device'] == 'ipad' ? 840 : 390;
     final preferred = double.tryParse(Uri.base.queryParameters['width'] ?? '');
     if (kIsWeb && sizes.containsKey(preferred)) width = preferred!;
   }
@@ -70,8 +74,12 @@ class _ReviewState extends State<Review> {
   Widget build(BuildContext context) {
     return MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: lightTheme,
-        darkTheme: darkTheme,
+        theme: apple
+            ? lightTheme.copyWith(platform: TargetPlatform.iOS)
+            : lightTheme,
+        darkTheme: apple
+            ? darkTheme.copyWith(platform: TargetPlatform.iOS)
+            : darkTheme,
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
         scrollBehavior: const _DragBehavior(),
         navigatorKey: navigator,
@@ -115,6 +123,12 @@ class _ReviewState extends State<Review> {
                                                 '${sizes[width]}, ${width.toInt()} pixels. Change preview width'),
                                       )),
                                 ],
+                                IconButton(
+                                    tooltip: 'Church access',
+                                    onPressed: () => navigator.currentState
+                                        ?.pushNamed('/subscription'),
+                                    icon: const Icon(
+                                        Icons.verified_user_outlined)),
                                 IconButton(
                                     tooltip: 'Widget Studio',
                                     onPressed: () => navigator.currentState
@@ -185,9 +199,13 @@ class _ReviewState extends State<Review> {
               ));
         },
         home: _tabs(2),
-        initialRoute: kIsWeb && Uri.base.queryParameters['studio'] != '0'
-            ? '/studio'
-            : '/',
+        initialRoute: kIsWeb && Uri.base.queryParameters['page'] == 'access'
+            ? '/subscription'
+            : kIsWeb && Uri.base.queryParameters['page'] == 'library'
+                ? '/preview'
+                : kIsWeb && Uri.base.queryParameters['studio'] != '0'
+                    ? '/studio'
+                    : '/',
         onGenerateRoute: (s) => MaterialPageRoute(
             settings: s,
             builder: (context) {
@@ -207,7 +225,8 @@ class _ReviewState extends State<Review> {
                 '/settings' || '/settings/bible' => const BibleSettingsScreen(),
                 '/tutorials' => const TutorialPreview(),
                 '/studio' || '/settings/widgets' => const WidgetStudioScreen(),
-                '/subscription' => const _Plans(),
+                '/subscription' =>
+                  apple ? const _AccessPreview() : const _Plans(),
                 '/policy-updates' =>
                   PolicyUpdates(inbox: _SampleInbox(context)),
                 '/daily_word' || '/read' => BibleReaderScreen(
@@ -296,7 +315,7 @@ class _Links extends StatelessWidget {
             Icons.policy_outlined
           ),
           (
-            'Plan options · sample prices',
+            'Church access · sample account',
             '/subscription',
             Icons.calendar_month_outlined
           ),
@@ -486,4 +505,50 @@ class _SampleInbox implements PolicyInbox {
   Future<void> record(String id, bool acknowledge) async {
     if (acknowledge) acknowledged = true;
   }
+}
+
+class _AccessPreview extends StatefulWidget {
+  const _AccessPreview();
+  @override
+  State<_AccessPreview> createState() => _AccessPreviewState();
+}
+
+class _AccessPreviewState extends State<_AccessPreview> {
+  int count = 37;
+  String status = 'trialing';
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: const Text('Church subscription')),
+      body: SafeArea(
+          child: Column(children: [
+        Wrap(alignment: WrapAlignment.center, children: [
+          for (final state in ['trialing', 'active', 'inactive'])
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ChoiceChip(
+                    label: Text(state),
+                    selected: status == state,
+                    onSelected: (_) => setState(() => status = state))),
+        ]),
+        Slider(
+            label: '$count members',
+            min: 1,
+            max: 1000,
+            divisions: 999,
+            value: count.toDouble(),
+            onChanged: (v) => setState(() => count = v.round())),
+        Expanded(
+            child: AppleAccess(
+                preview: true,
+                management: ChurchSubscriptionManagement.fromMap({
+                  'churchId': 'example',
+                  'memberCount': count,
+                  'churchName': 'Grace Harbour Fellowship',
+                  'subscription': {'status': status, 'autoRenews': false}
+                }),
+                refresh: () async {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text('Sample access refreshed.')));
+                }))
+      ])));
 }
