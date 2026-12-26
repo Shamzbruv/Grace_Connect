@@ -1273,10 +1273,12 @@ class NotificationService {
   Future<String?> getFCMToken() async {
     if (ApplePrivateStorage.enabled) {
       for (final delay in [0, 250, 500, 1000, 2000]) {
-        if (delay > 0)
+        if (delay > 0) {
           await Future<void>.delayed(Duration(milliseconds: delay));
-        if ((await _messaging.getAPNSToken())?.isNotEmpty == true)
+        }
+        if ((await _messaging.getAPNSToken())?.isNotEmpty == true) {
           return _messaging.getToken();
+        }
       }
       // onTokenRefresh and the next sync handle delayed APNs registration.
       return null;

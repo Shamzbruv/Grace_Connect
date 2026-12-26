@@ -1132,9 +1132,6 @@ class _BillingDisclosure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
-      return AppleAccess(management: management, refresh: onRefresh);
-    }
     final tier = management.calculatedTier;
     final subscription = management.subscription;
     final accessThrough = subscription?.currentPeriodEnd;

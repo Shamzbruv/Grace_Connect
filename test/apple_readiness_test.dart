@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grace_connect/models/church_subscription_management.dart';
 import 'package:grace_connect/services/apple_private_storage.dart';
@@ -47,8 +46,9 @@ void main() {
         (call) async {
       final key = call.arguments['key'] as String;
       if (call.method == 'keychain.read') return items[key];
-      if (call.method == 'keychain.write')
+      if (call.method == 'keychain.write') {
         items[key] = call.arguments['value'] as String;
+      }
       if (call.method == 'keychain.delete') items.remove(key);
       return null;
     });

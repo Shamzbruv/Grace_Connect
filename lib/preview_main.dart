@@ -64,8 +64,9 @@ class _ReviewState extends State<Review> {
   @override
   void initState() {
     super.initState();
-    if (kIsWeb && apple)
+    if (kIsWeb && apple) {
       width = Uri.base.queryParameters['device'] == 'ipad' ? 840 : 390;
+    }
     final preferred = double.tryParse(Uri.base.queryParameters['width'] ?? '');
     if (kIsWeb && sizes.containsKey(preferred)) width = preferred!;
   }

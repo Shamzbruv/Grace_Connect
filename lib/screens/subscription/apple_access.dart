@@ -11,8 +11,9 @@ const sandboxEnabled =
 List<String> applePeriods(ChurchSubscriptionTier tier) {
   if (tier.customQuote ||
       !ChurchSubscriptionTier.all
-          .any((t) => t.code == tier.code && t.maxMembers == tier.maxMembers))
+          .any((t) => t.code == tier.code && t.maxMembers == tier.maxMembers)) {
     return const [];
+  }
   return [
     'monthly',
     'quarterly',
@@ -134,15 +135,17 @@ class _SandboxState extends State<_Sandbox> {
       if (product != null) 'product': product,
       if (signed != null) 'signedTransaction': signed
     });
-    if (result.data is! Map || result.data['sandbox'] != true)
+    if (result.data is! Map || result.data['sandbox'] != true) {
       throw StateError('Sandbox verification required');
+    }
     return result.data as Map;
   }
 
   Future<void> verify(String signature) async {
     final saved = await server('verify', signed: signature);
-    if (saved['transactionId'] is! String)
+    if (saved['transactionId'] is! String) {
       throw StateError('Unverified transaction');
+    }
     await bridge.invokeMethod<void>('finish', {'id': saved['transactionId']});
     message('Sandbox verified · ${saved['state']}');
   }
@@ -154,12 +157,13 @@ class _SandboxState extends State<_Sandbox> {
       if (action == 'catalog') {
         final available =
             await bridge.invokeListMethod<dynamic>('catalog', {'tier': tier});
-        if (mounted)
+        if (mounted) {
           setState(() => rows = (available ?? [])
               .whereType<Map>()
               .where((m) => applePeriods(widget.management.calculatedTier)
                   .any((p) => m['id'] == 'love.graceconnect.tier_$tier.$p'))
               .toList());
+        }
         return;
       }
       if (action == 'manage') {

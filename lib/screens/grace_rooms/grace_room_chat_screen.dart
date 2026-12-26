@@ -48,20 +48,22 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
   Future<void> _loadBlocks() async {
     try {
       final ids = await _safety.blockedUserIds();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _blocked = ids;
           _safetyFailed = false;
         });
+      }
     } catch (_) {
       if (mounted) setState(() => _safetyFailed = true);
     }
   }
 
   void _notice(String value) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(value)));
+    }
   }
 
   Future<void> _moderate(GraceRoomMessage message, String action) async {
@@ -74,8 +76,9 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
         await _safety.blockUser(
             churchId: ModerationService.globalScopeId,
             blockedUserId: message.authorId);
-        if (mounted)
+        if (mounted) {
           setState(() => _blocked = {...?_blocked, message.authorId});
+        }
         _notice('Blocked. Their room messages are hidden.');
         return;
       }
@@ -274,14 +277,16 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
               Expanded(
                 child: Builder(
                   builder: (context) {
-                    if (_safetyFailed)
+                    if (_safetyFailed) {
                       return Center(
                           child: TextButton(
                               onPressed: _loadBlocks,
                               child: const Text('Retry loading block list')));
+                    }
                     final blocked = _blocked;
-                    if (blocked == null)
+                    if (blocked == null) {
                       return const Center(child: CircularProgressIndicator());
+                    }
                     final messages = _fallbackMessages
                         .where((m) => !blocked.contains(m.authorId))
                         .toList();
@@ -399,7 +404,9 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                                   try {
                                     if (await launchUrl(Uri.https(
                                         'www.graceconnect.love',
-                                        '/community-guidelines.html'))) return;
+                                        '/community-guidelines.html'))) {
+                                      return;
+                                    }
                                   } catch (_) {}
                                   _notice(
                                       'Visit graceconnect.love/community-guidelines.html');
