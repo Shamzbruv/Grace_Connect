@@ -12,6 +12,10 @@ test('Moderated rooms enforce privacy and two-way blocks even through direct SQL
    create role anon;create role authenticated;create schema auth;
    create function auth.uid() returns uuid language sql as $$select current_setting('fixture.uid')::uuid$$;
    create table auth.users(id uuid,is_anonymous boolean,deleted_at timestamptz,banned_until timestamptz,confirmed_at timestamptz default now());
+   alter table auth.users add email text,add email_confirmed_at timestamptz default now();
+   create schema private;
+   create table private.launch_operator(actor uuid,developer_id uuid);
+   create table public.developer_accounts(id uuid default gen_random_uuid(),user_id uuid,email text,status text,developer_role text);
    create table public.users(id uuid,"accountState" text);
    create table user_blocks(blocker_id text,blocked_user_id text);
    create table grace_rooms(id uuid,is_platform_room boolean,status text);
@@ -20,11 +24,15 @@ test('Moderated rooms enforce privacy and two-way blocks even through direct SQL
    grant all on grace_room_messages,grace_room_participants to anon;
    insert into auth.users(id,is_anonymous) values ('${a}',false),('${b}',false),('${c}',false),('${mod}',false);
    insert into users select id,'active' from auth.users;
+   update auth.users set email=id::text||'@example.invalid';
+   insert into developer_accounts(user_id,email,status,developer_role) select id,email,'active',
+   case when id='${mod}' then 'super_developer' else 'content_moderator' end from auth.users where id in ('${mod}','${c}');
+   insert into private.launch_operator select user_id,id from developer_accounts where user_id='${mod}';
    insert into grace_rooms values ('${room}',true,'open');
    ${['touch_grace_room_presence(uuid)','join_grace_room(uuid)','grace_room_anonymous_name(uuid,text)','leave_grace_room(uuid)','delete_expired_grace_room_messages()'].map(x=>'create function public.'+x+' returns integer language sql as $$select 0$$;').join('\n')}
   `);
   await db.exec(await readFile(new URL('../../staging/moderated_rooms.sql',import.meta.url),'utf8'));
-  await db.exec(`insert into room_guard.moderators values ('${mod}');set role anon`);
+  await db.exec(`set role anon`);
   const as=id=>db.exec(`set role authenticated;set fixture.uid='${id}'`);
   const call=async(op,msg=null,content=null,r=room)=>(await db.query('select public.grace_participate($1,$2,$3,$4) as x',[op,r,msg,content])).rows[0].x;
   await assert.rejects(call('join'),/permission/);
@@ -54,5 +62,32 @@ test('Moderated rooms enforce privacy and two-way blocks even through direct SQL
   await as(c);await call('join');assert.equal((await call('feed')).length,2);
   await as(mod);await call('suspend',post.id);await as(a);await assert.rejects(call('join'));
   await as(c);assert.equal((await call('feed')).length,1);
+  for(const op of ['roster','suspensions','desk','history','approved','queue','reinstate','appoint','revoke']) await assert.rejects(call(op));
+  await as(mod);
+  assert.deepEqual(await call('suspensions'),[post.id]);
+  await call('reinstate',post.id);
+  await as(a);await call('join');assert.equal((await call('feed')).length,0);
+  await as(mod);await call('join');await call('send',null,'Private pending');
+  const own=(await call('feed')).find(x=>x.mine);
+  await assert.rejects(call('approve',own.id));await assert.rejects(call('remove',own.id));
+  await assert.rejects(call('appoint',null,a+'@example.invalid'));
+  await assert.rejects(call('appoint',null,mod+'@example.invalid'));
+  await call('appoint',null,c+'@example.invalid');
+  const roster=await call('roster');assert.equal(roster.length,2);
+  await assert.rejects(call('revoke',roster[0].id));
+  await as(c);assert.equal(await call('can_review'),true);
+  await assert.rejects(call('roster'));await assert.rejects(call('revoke',roster[0].id));
+  await assert.rejects(call('suspend',own.id));
+  await call('reject',own.id);await assert.rejects(call('approve',own.id));
+  const approved=await call('approved');assert.equal(approved.length,1);
+  await call('remove',approved[0].id);assert.deepEqual(await call('approved'),[]);
+  assert.ok(!JSON.stringify(await call('history')).includes('@'));
+  await db.exec("reset role;update developer_accounts set status='disabled' where developer_role='content_moderator'");
+  await as(c);assert.equal(await call('can_review'),false);await assert.rejects(call('history'));
+  await as(mod);await call('revoke',roster[1].id);
+  await db.exec("reset role;update developer_accounts set status='active'");
+  await as(c);assert.equal(await call('can_review'),false);
+  await as(mod);assert.deepEqual((await call('history')).map(x=>x.action),['revoke','remove','reject','appoint','reinstate','suspend','approve','approve','initial_owner']);
+  await assert.rejects(db.exec('delete from room_guard.decisions'),/permission/);
  }finally{await db.close()}
 });

@@ -1,0 +1,28 @@
+# Coordinated launch checklist
+
+**Hold production, plan activation and the Grace Rooms deployment.** Target January 1, 2027 in Jamaica. Google review time and approval remain outside this schedule. No Apple dependency.
+
+## Release and policy
+
+- [ ] Check version code availability in Play Console App bundle explorer and all tracks, including existing drafts. Verify the upload certificate and SHA-256 against the handoff. If Play already has that exact bundle, use that artifact where eligible. Do not submit another binary under the same consumed code. Use the next unused higher code for changed mobile inputs.
+- [ ] Prove upgrade from the current Play build on a physical device through an approved Play testing path. Use Play signing for upgrade tests. Check login, saved state, widgets, church membership, trial, app updates, notifications with synthetic recipients only, policy acknowledgement and account deletion. Check Samsung and a stock Android phone plus representative devices with restrictive battery behaviour. Test large text, TalkBack, offline recovery, photo selection, voice notes, calendars, attendance and permission denial.
+- [ ] Review [Data safety and declarations](data-safety.md), privacy and renewal wording, effective dates, age rating, App access, signed screenshots, [listing](store-listing.md) and [release notes](release-notes.txt). Verify policy and deletion URLs from a logged-out phone. Complete required Console tasks and inspect pre-launch reports after separately approved upload.
+
+## Subscriptions
+
+- [ ] Keep PLAY_BILLING_MODE at test. Complete the [controlled test](license-test.md) with the approved tester and record all nine outcomes. Require a separate isolated church settlement and restoration check across Android and web. No licence test may write to real entitlements.
+- [ ] Re-read the operator catalogue on the day of activation. Compare every Jamaica new-subscriber price and availability with [the worksheet](jamaica-plans.csv). Values are in USD, before any tax shown by Google. P1M, P3M and P1Y are recurring periods. Every eligible trial is a single zero-price P1M phase. Acquisition eligibility depends on the Play account. A drafted offer is unavailable to a tester.
+- [ ] Obtain explicit approval for the 22 base plans and 22 matching offers. Work through the 22 Hold rows only, by product and period. Verify the countries, acquisition targeting, tax and renewal amounts before each activation. Activate the base plan first, then one-month-free, and check both states again. Leave the three existing active pairs alone. If any mismatch occurs, pause the sequence with checkout disabled. Never delete products or change existing subscriber prices.
+- [ ] Require an operator read of 25 active plans, 25 active eligible trials, no unexpected drafts, all expected durations and all 25 Jamaica comparisons passing. Check Play-rendered prices for representative eligible tiers and the non-trial path without completing payment. Verify Google Play and web cannot establish overlapping church subscriptions.
+- [ ] Obtain separate final authority for live checkout. The switch can affect existing installations immediately. Confirm settlement, acknowledgement retries, RTDN, restoration, reconciliation, responsible support staff and incident handling. Stop new orders on any material discrepancy while continuing to reconcile existing real purchases. Do not switch a live subscriber population to test mode and discard renewal events.
+
+## Grace Rooms
+
+- [ ] Keep the [developer desk branch](https://github.com/Shamzbruv/Grace_Connect_Landing/tree/prep/grace-rooms-46) and [room migration](../../supabase/staging/moderated_rooms.sql) staged. The portal uses the signed-in developer session. The navigation item is hidden until the server authorises access. Confirm the single pinned owner is still the verified active platform developer. Migration 20261227200338 is a prerequisite.
+- [ ] Rehearse on a disposable copy with synthetic accounts and realtime enabled. Confirm existing API grants, backup and rollback. Check desktop and mobile, reports, suspensions, identity privacy, notification links, moderation coverage, report response times and restricted evidence retention. Confirm every supported client has a compatible path. Build 46 needs grace_participate for room messaging. Existing builds use older direct APIs. Do not let 46 users reach an unavailable backend or revoke older access before an approved transition.
+- [ ] Obtain explicit cutover approval. Coordinate a supported-client update window, communicate minimum versions, prepare help and ensure rollback ownership. After approval deploy the hidden dashboard, apply the transaction at the agreed transition, verify legacy direct and realtime access is closed and test only isolated accounts. Verify the owner can appoint another verified developer and cannot approve personal posts. Appoint a second reviewer for coverage before the owner participates.
+- [ ] If any gate fails before cutover, leave the current APIs in place. If a post-cutover check fails, pause room posting, protect evidence and repair forward. Do not restore unsecured direct access to moderated content or erase the new audit trail.
+
+## Launch decision
+
+- [ ] Record the evidence and named owner for each gate. Obtain separate final release approval, then use a monitored staged rollout. Watch Android vitals, order acknowledgement, RTDN delivery, access mismatches and moderation backlog. Halt rollout for regressions, preserve evidence and continue supporting existing users. No automated promotion or release is included here.

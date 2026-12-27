@@ -249,6 +249,45 @@ async function reconcile(
       );
     }
   }
+  if (settings.mode === "test" && data.state !== "unchanged") {
+    // Record only a verified snapshot from the isolated license ledger.
+    // A successful acknowledgement POST is confirmed independently via Google.
+    let acknowledged =
+      snapshot.acknowledgementState === "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED";
+    if (!acknowledged && ["active", "grace_period"].includes(purchase.state)) {
+      const confirm = await fetch(lookupUrl, {
+        headers,
+        signal: AbortSignal.timeout(10000),
+      });
+      const evidence = confirm.ok ? await confirm.json() : null;
+      const check = evidence && interpretPlayPurchase(evidence, Date.now());
+      if (
+        !check || !check.test || check.product !== purchase.product ||
+        check.basePlanId !== purchase.basePlanId ||
+        check.offerId !== purchase.offerId ||
+        check.accountId !== purchase.accountId ||
+        check.checkoutId !== purchase.checkoutId ||
+        evidence.acknowledgementState !== "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"
+      ) {
+        throw new BillingError(
+          "Restore the test order to confirm acknowledgement.",
+          503,
+        );
+      }
+      acknowledged = true;
+    }
+    const phase = snapshot.lineItems?.[0]?.offerPhase;
+    const evidence = await client.rpc("record_play_lab", {
+      p_hash: common.p_token_hash,
+      p_observed: common.p_observed_at,
+      p_ack: acknowledged,
+      p_trial: phase ? phase.freeTrial != null : null,
+      p_source: actor ? "client" : "rtdn",
+    });
+    if (evidence.error) {
+      throw new BillingError("Could not confirm test evidence.", 503);
+    }
+  }
   return data.state;
 }
 
@@ -358,6 +397,12 @@ Deno.serve(async (request) => {
       throw new BillingError("A JSON object is required.", 400);
     }
     const settings = config();
+    // Opt in to tighter restrictions only. Authentication and eligibility are
+    // checked independently in the database, never inferred from this header.
+    const lab = request.headers.get("x-grace-license-lab") === "46";
+    if (lab && settings?.mode !== "test") {
+      return jsonResponse({ error: "Test mode required" }, 403);
+    }
     if (body.action === "operator_catalog" && settings) {
       const token = accessTokenFromRequest(request);
       if (!token) return jsonResponse({ error: "Forbidden" }, 403);
@@ -365,6 +410,32 @@ Deno.serve(async (request) => {
       const check = await anonClient(token).rpc("play_catalog_operator");
       if (check.error || check.data !== true) {
         return jsonResponse({ error: "Forbidden" }, 403);
+      }
+      if (body.checkBuild46 === true && settings.mode === "test") {
+        // Fixed read-only probe. Never create a Play edit, return download IDs,
+        // or imply that an absent generated APK reserves a version code.
+        const headers = {
+          Authorization: "Bearer " + await publisherToken(settings),
+        };
+        const status = await Promise.all([45, 46].map(async (versionCode) => {
+          const url =
+            "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" +
+            playPackage + "/generatedApks/" + versionCode;
+          const result = await fetch(url, {
+            headers,
+            signal: AbortSignal.timeout(10000),
+          });
+          const data = result.ok ? await result.json() : null;
+          return {
+            versionCode,
+            http: result.status,
+            found: result.ok && Array.isArray(data?.generatedApks) &&
+              data.generatedApks.length > 0,
+          };
+        }));
+        return Response.json({ status }, {
+          headers: { "cache-control": "no-store" },
+        });
       }
       const { products, offers } = await loadCatalog(settings);
       return Response.json({
@@ -385,6 +456,21 @@ Deno.serve(async (request) => {
     const user = await authenticatedUser(request).catch(() => {
       throw new BillingError("Sign in to your Grace Connect account.", 401);
     });
+    if (body.action === "license_status") {
+      if (
+        !settings || settings.mode !== "test" ||
+        body.churchId !== settings.testChurch
+      ) return jsonResponse({ error: "Forbidden" }, 403);
+      const { data, error } = await serviceClient().rpc("play_lab_status", {
+        actor_id: user.id,
+      });
+      if (error || data?.permitted !== true) {
+        return jsonResponse({ error: "Forbidden" }, 403);
+      }
+      return Response.json({ ...data, testMode: true }, {
+        headers: { "cache-control": "no-store" },
+      });
+    }
     if (body.action === "verify") {
       if (!settings) {
         throw new BillingError("Google Play billing is unavailable.", 503);
@@ -466,11 +552,14 @@ Deno.serve(async (request) => {
       p_account_id: accountId,
     };
     const { data: checkout, error: startError } = testMode
-      ? await client.rpc("start_google_play_test_internal", {
-        ...args,
-        p_base_plan: plan,
-        p_offer_id: offer,
-      })
+      ? await client.rpc(
+        lab ? "begin_play_lab" : "start_google_play_test_internal",
+        {
+          ...args,
+          p_base_plan: plan,
+          p_offer_id: offer,
+        },
+      )
       : await client.rpc("begin_play_plan", {
         ...args,
         p_base_plan: plan,

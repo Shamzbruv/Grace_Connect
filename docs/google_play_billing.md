@@ -70,3 +70,9 @@ When testing is separately authorized and eligible plans are available, use a li
 - The deployed SQL rules accepted all 25 plan and trial combinations. They rejected unknown offers, weekly billing and annual plans beyond 300 members. Both service functions are restricted to the service role for API callers, and row-level security is enabled on the private table.
 - The pre-deployment and post-deployment digests of all live subscription rows matched. Bull Bay had 15 active members and retained its trial through December 31, 2026. No test checkout, purchase or billing event was recorded.
 - Local checks passed for the Kotlin billing bridge, targeted Dart analysis, 2 Flutter checkout tests, 26 isolated database tests and 71 shared Edge Function tests. A mocked endpoint test covered the trial bypass, wrong church, plan, offer and mode. No Play transaction, acknowledgement or device purchase was attempted.
+
+## December 27 Android rehearsal update
+
+Billing version 9 remains in test mode. Migration 20261227200338 adds an isolated evidence log and a single verified operator binding. The private [license test](android/license-test.md) requires a profile build, an authenticated authorised church manager, the approved church, an active non-renewing church trial, the 0–50 product and an eligible trial offer. The distribution build still refuses test checkout. The dedicated client adds x-grace-license-lab to request stricter server handling. This header grants no privileges. Existing clients retain their original checkout paths.
+
+The service-only operator check can read the [Jamaica catalogue](android/jamaica-plans.csv) and, with checkBuild46 enabled in test mode, query generated APK availability for codes 45 and 46. It creates no Play edit. The 22 draft pairs must remain held pending approval. Use the [Android readiness report](../ANDROID_PRODUCTION_READINESS.md) for current evidence and outstanding gates.

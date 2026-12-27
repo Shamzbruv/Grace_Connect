@@ -1,0 +1,26 @@
+Product,Base plan,Period,Price,Currency,Market,Plan status,Offer,Free period,Offer status,Activation
+grace_connect_tier_0_50,monthly,P1M,16.99,USD,JM,ACTIVE,one-month-free,P1M,ACTIVE,Already active
+grace_connect_tier_0_50,quarterly,P3M,48.00,USD,JM,ACTIVE,one-month-free,P1M,ACTIVE,Already active
+grace_connect_tier_0_50,annual,P1Y,180.00,USD,JM,ACTIVE,one-month-free,P1M,ACTIVE,Already active
+grace_connect_tier_51_100,monthly,P1M,33.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_51_100,quarterly,P3M,97.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_51_100,annual,P1Y,359.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_101_150,monthly,P1M,49.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_101_150,quarterly,P3M,145.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_101_150,annual,P1Y,539.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_151_200,monthly,P1M,69.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_151_200,quarterly,P3M,194.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_151_200,annual,P1Y,718.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_201_300,monthly,P1M,84.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_201_300,quarterly,P3M,242.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_201_300,annual,P1Y,898.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_301_400,monthly,P1M,99.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_301_400,quarterly,P3M,291.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_401_500,monthly,P1M,119.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_401_500,quarterly,P3M,339.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_501_700,monthly,P1M,134.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_501_700,quarterly,P3M,388.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_701_900,monthly,P1M,154.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_701_900,quarterly,P3M,436.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_901_1000,monthly,P1M,169.99,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold
+grace_connect_tier_901_1000,quarterly,P3M,485.00,USD,JM,DRAFT,one-month-free,P1M,DRAFT,Hold

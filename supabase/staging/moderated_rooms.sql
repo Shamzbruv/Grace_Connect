@@ -15,9 +15,32 @@ create index on room_guard.posts(actor,created_at desc);
 create table room_guard.blocks(actor uuid,subject uuid,primary key(actor,subject));
 create table room_guard.reports(id uuid primary key default gen_random_uuid(),post uuid not null,reporter uuid not null,
  evidence text not null,reason text not null,created_at timestamptz not null default now(),resolved_at timestamptz,unique(post,reporter));
-create table room_guard.moderators(actor uuid primary key);
-create table room_guard.suspended(actor uuid primary key);
-create table room_guard.decisions(actor uuid not null,post uuid not null,action text not null,created_at timestamptz default now());
+create table room_guard.moderators(actor uuid primary key, developer_id uuid unique not null);
+create table room_guard.suspended(actor uuid primary key, post uuid not null);
+create table room_guard.decisions(
+ id bigint generated always as identity primary key, actor uuid not null,
+ post uuid, staff uuid, action text not null,created_at timestamptz default clock_timestamp(),
+ check(num_nonnulls(post,staff)=1));
+-- Only the verified, previously pinned platform owner can delegate. Staff grants
+-- bind to both the auth ID and the exact developer account, never just a role.
+create view room_guard.verified_staff as
+ select d.user_id actor,d.id developer_id,d.email, d.developer_role,
+  (o.actor is not null and d.developer_role='super_developer') as is_owner
+ from public.developer_accounts d join auth.users a on a.id=d.user_id
+ join public.users u on u.id=d.user_id
+ left join private.launch_operator o on o.actor=d.user_id and o.developer_id=d.id
+ where d.status='active' and d.developer_role in ('super_developer','security_admin','content_moderator','support_developer')
+ and a.deleted_at is null and not coalesce(a.is_anonymous,false)
+ and lower(a.email)=lower(d.email) and a.email_confirmed_at is not null
+ and (a.banned_until is null or a.banned_until<=now()) and u."accountState"='active'
+ and not exists(select from room_guard.suspended s where s.actor=d.user_id);
+do $$
+declare initial room_guard.verified_staff;
+begin
+ select * into strict initial from room_guard.verified_staff where is_owner;
+ insert into room_guard.moderators values(initial.actor,initial.developer_id);
+ insert into room_guard.decisions(actor,staff,action) values(initial.actor,initial.actor,'initial_owner');
+end $$;
 revoke all on all tables in schema room_guard from public,anon,authenticated;
 do $$
 declare t text;
@@ -43,32 +66,90 @@ end $$;
 
 create function room_guard.participate(op text,r uuid,msg uuid,content text)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare u uuid:=auth.uid(); p room_guard.posts; result jsonb; cleaned text; mod boolean;
+declare u uuid:=auth.uid(); p room_guard.posts; result jsonb; cleaned text; mod boolean; is_owner boolean; staff_id uuid; dev_id uuid;
 begin
  if u is null or not exists(select from auth.users a join public.users b on b.id=a.id
      where a.id=u and not coalesce(a.is_anonymous,false) and a.deleted_at is null
      and (a.banned_until is null or a.banned_until<=now()) and a.confirmed_at is not null
      and b."accountState"='active') or exists(select from room_guard.suspended where actor=u)
  then raise exception 'Active verified account required'; end if;
- mod:=exists(select from room_guard.moderators where actor=u);
+ if op in ('appoint','revoke','approve','reject','remove','suspend','reinstate') then
+  perform pg_advisory_xact_lock(hashtextextended('room_guard.decisions',0));
+ end if;
+ select v.is_owner into is_owner from room_guard.moderators m
+ join room_guard.verified_staff v using(actor,developer_id) where m.actor=u;
+ mod:=found;
  if op='can_review' then return to_jsonb(mod); end if;
- if op='queue' and mod then
+ if op='desk' and mod then return jsonb_build_object('owner',is_owner); end if;
+ if op='roster' and is_owner then
+   select coalesce(jsonb_agg(x),'[]') into result from (
+    select m.developer_id as id,coalesce(d.email,'Deactivated account') email,
+     m.actor=u as owner, v.actor is not null as active
+    from room_guard.moderators m left join public.developer_accounts d on m.developer_id=d.id
+    left join room_guard.verified_staff v on v.actor=m.actor and v.developer_id=m.developer_id
+    order by m.actor=u desc,d.email) x;
+   return result;
+ end if;
+ if op in ('appoint','revoke') and is_owner then
+  if op='appoint' then
+   select v.actor,v.developer_id into strict staff_id,dev_id from room_guard.verified_staff v
+    where lower(v.email)=lower(btrim(content)) and v.actor<>u and v.developer_role<>'super_developer';
+   insert into room_guard.moderators values(staff_id,dev_id);
+  else
+   delete from room_guard.moderators where developer_id=msg and actor<>u returning actor into strict staff_id;
+  end if;
+  insert into room_guard.decisions(actor,staff,action) values(u,staff_id,op);
+  return 'true';
+ end if;
+ if op='history' and mod then
+   select coalesce(jsonb_agg(x),'[]') into result from (
+    select d.id,d.action,d.created_at,d.post,
+     case when d.actor=u then 'You' when is_owner then coalesce(a.email,'Former moderator')
+       else 'Moderator' end as reviewer,
+     case when is_owner then t.email end as staff
+    from room_guard.decisions d left join public.developer_accounts a on a.user_id=d.actor
+    left join public.developer_accounts t on t.user_id=d.staff
+    order by d.id desc limit 200) x;
+   return result;
+ end if;
+ if op='suspensions' and is_owner then
+   select coalesce(jsonb_agg(s.post),'[]') into result from room_guard.suspended s;
+   return result;
+ end if;
+ if op='reinstate' and is_owner then
+   delete from room_guard.suspended where post=msg and actor<>u returning actor into strict staff_id;
+   insert into room_guard.decisions(actor,post,action) values(u,msg,op);
+   return 'true';
+ end if;
+ if op in ('queue','approved') and mod then
    select coalesce(jsonb_agg(x),'[]') into result from (
     select m.id,m.room,m.body,m.created_at,m.state,
+     exists(select from room_guard.suspended where actor=m.actor) suspended,
      (select jsonb_agg(reason) from room_guard.reports where post=m.id and resolved_at is null) reasons
-    from room_guard.posts m where m.actor<>u and
-     ((m.state='pending' and m.created_at>now()-interval '24 hours') or
-       exists(select from room_guard.reports where post=m.id and resolved_at is null))
+    from room_guard.posts m where m.actor<>u and (
+     (op='queue' and ((m.state='pending' and m.created_at>now()-interval '24 hours') or
+      exists(select from room_guard.reports where post=m.id and resolved_at is null)))
+     or (op='approved' and m.state='approved' and m.created_at>now()-interval '24 hours'
+       and (msg is null or m.id=msg)))
     order by m.state='approved' desc,m.created_at limit 100) x;
    return result;
  end if;
- if op in ('approve','remove','suspend') and mod then
-   select * into strict p from room_guard.posts where id=msg and actor<>u for update;
-   if op='approve' and (p.state='removed' or p.created_at<=now()-interval '24 hours')
+ if op in ('approve','reject','remove','suspend') and mod then
+   select * into strict p from room_guard.posts where id=msg and actor<>u and state<>'removed' for update;
+   if (op='approve' and (p.created_at<=now()-interval '24 hours'
+     or exists(select from room_guard.suspended where actor=p.actor)
+     or (p.state='approved' and not exists(select from room_guard.reports where post=msg and resolved_at is null))))
+     or (op='reject' and p.state<>'pending') or (op='remove' and p.state<>'approved')
     then raise exception 'No longer eligible'; end if;
-   update room_guard.posts set state=case when op='approve' then 'approved' else 'removed' end where id=msg;
-   if op='suspend' then insert into room_guard.suspended values(p.actor) on conflict do nothing; end if;
-   update room_guard.reports set resolved_at=now() where post=msg and resolved_at is null;
+   if op='suspend' then
+    if exists(select from room_guard.moderators where actor=p.actor) then raise exception 'Revoke staff access first';end if;
+    insert into room_guard.suspended values(p.actor,msg);
+    update room_guard.posts set state='removed' where actor=p.actor;
+   else
+    update room_guard.posts set state=case when op='approve' then 'approved' else 'removed' end where id=msg;
+   end if;
+   update room_guard.reports set resolved_at=now() where resolved_at is null and
+    (post=msg or (op='suspend' and post in (select id from room_guard.posts where actor=p.actor)));
    insert into room_guard.decisions(actor,post,action) values(u,msg,op);
    return 'true';
  end if;

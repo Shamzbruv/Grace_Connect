@@ -32,12 +32,12 @@ async function handler(name, env, services) {
     btoa,
     ...services,
   });
-  return (body, auth = true) =>
+  return (body, auth = true, lab = false) =>
     serve(
       new Request("https://local.invalid/", {
         method: "POST",
         body: JSON.stringify(body),
-        headers: auth ? { Authorization: "Bearer sample" } : {},
+        headers: auth ? { Authorization: "Bearer sample", ...(lab ? {"x-grace-license-lab":"46"} : {}) } : {},
       }),
     );
 }
@@ -207,4 +207,80 @@ test("delivery checks authorization, routes both payloads and records retry outc
       lease: "sample",
     },
   ]);
+});
+
+test('License lab confirms acknowledgement with Google, isolates evidence and refuses live checkout',async()=>{
+ const churchId=play.testChurchId, productId='grace_connect_tier_0_50';
+ const env={PLAY_BILLING_MODE:'test',PLAY_BILLING_TEST_CHURCH_ID:churchId,
+   PLAY_PUBSUB_AUDIENCE:'sample',PLAY_PUBSUB_PUSH_ACCOUNT:'sample',PLAY_PUBSUB_SUBSCRIPTION:'sample',
+   PLAY_PUBLISHER_SERVICE_ACCOUNT:JSON.stringify({client_email:'sample',private_key:'unused'})};
+ const line={productId,expiryTime:'2090-01-01T00:00:00Z',autoRenewingPlan:{autoRenewEnabled:true},
+   offerDetails:{basePlanId:'monthly',offerId:'one-month-free'},offerPhase:{freeTrial:{}}};
+ const snapshot={testPurchase:{},subscriptionState:'SUBSCRIPTION_STATE_ACTIVE',
+   acknowledgementState:'ACKNOWLEDGEMENT_STATE_PENDING',lineItems:[line],
+   externalAccountIdentifiers:{obfuscatedExternalAccountId:'account'}};
+ let acks=0, reads=0, permitted=false, confirm=false;
+ const evidence=[],applied=[],starts=[];
+ const post=await handler('google-play-church-billing',env,{
+   accessTokenFromRequest:r=>r.headers.get('Authorization'),
+   anonClient:()=>({rpc:async()=>({data:permitted})}),
+   ...play,crypto,AbortSignal,createRemoteJWKSet:()=>({}),handleOptions:()=>null,
+   authenticatedUser:async()=>({id:'leader'}),jsonResponse:(json,status=200)=>Response.json(json,{status}),
+   importPKCS8:async()=>({}),SignJWT:class {
+    setProtectedHeader(){return this} setIssuer(){return this} setAudience(){return this}
+    setIssuedAt(){return this} setExpirationTime(){return this} sign(){return 'fixture'}
+   },
+   fetch:async url=>{
+     if(url.endsWith('/generatedApks/45'))return Response.json({generatedApks:[{id:'private'}]});
+     if(url.endsWith('/generatedApks/46'))return new Response(null,{status:404});
+     if(url.includes('oauth2')) return Response.json({access_token:'sample',expires_in:3600});
+     if(url.endsWith(':acknowledge')){
+       acks++;
+       if(confirm)snapshot.acknowledgementState='ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED';
+       return new Response(null,{status:204});
+     }
+     reads++;
+     return Response.json(snapshot);
+   },
+   serviceClient:()=>({rpc:async(name,args)=>{
+     if(name==='get_web_subscription_portal_context_internal')return {data:{churchId,calculatedTier:{tierCode:'tier_0_50'}}};
+     if(name==='play_lab_status')return {data:{permitted,churchId}};
+     if(['begin_play_lab','start_google_play_test_internal'].includes(name)){starts.push(name);return {data:{sessionId:'fake'}}}
+     if(name==='apply_google_play_test_internal'){applied.push(args);return {data:{accepted:true,state:args.p_access_state}}}
+     if(name==='record_play_lab'){evidence.push(args);return {data:true}}
+     throw Error('Unexpected RPC');
+   }})
+ });
+ const probe={action:'operator_catalog',checkBuild46:true};
+ assert.equal((await post(probe,false)).status,403);assert.equal((await post(probe)).status,403);
+ const status={action:'license_status',churchId};
+ assert.equal((await post(status)).status,403);permitted=true;
+ assert.equal((await post(status)).status,200);
+ assert.deepEqual(await (await post(probe)).json(),{status:[
+   {versionCode:45,http:200,found:true},{versionCode:46,http:404,found:false}
+ ]});
+ assert.equal((await post({...status,churchId:'other'})).status,403);
+ const begin={action:'begin',churchId,productId,testMode:true,...line.offerDetails};
+ assert.equal((await post(begin,true,true)).status,200);
+ assert.equal((await post(begin)).status,200);
+ assert.deepEqual(starts,['begin_play_lab','start_google_play_test_internal']);
+ const verify=()=>post({action:'verify',purchaseToken:'test-token'},true,true);
+ assert.equal((await verify()).status,503);assert.equal(evidence.length,0);
+ confirm=true;
+ assert.equal((await verify()).status,200);assert.equal(reads,4);
+ assert.ok(evidence[0].p_ack && evidence[0].p_trial);
+ assert.equal((await verify()).status,200);assert.equal(acks,2);
+ line.expiryTime='2090-02-01T00:00:00Z';line.offerPhase={basePrice:{}};
+ assert.equal((await verify()).status,200);assert.equal(evidence.at(-1).p_trial,false);
+ snapshot.subscriptionState='SUBSCRIPTION_STATE_CANCELED';
+ assert.equal((await verify()).status,200);
+ assert.equal(applied.at(-1).p_access_state,'active');assert.equal(applied.at(-1).p_auto_renews,false);
+ snapshot.subscriptionState='SUBSCRIPTION_STATE_EXPIRED';
+ assert.equal((await verify()).status,200);assert.equal(applied.at(-1).p_access_state,'cancelled');
+ delete snapshot.testPurchase;
+ assert.equal((await verify()).status,409);
+ env.PLAY_BILLING_MODE='production';
+ assert.equal((await post(status)).status,403);
+ assert.equal((await post({...begin,testMode:false},true,true)).status,403);
+ assert.equal((await verify()).status,403);
 });

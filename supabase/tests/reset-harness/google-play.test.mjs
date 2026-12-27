@@ -137,7 +137,7 @@ test('license tests bind the approved church, leader, plan and offer and preserv
       insert into public.church_subscriptions values ('${church}','trialing',null,false,now()+interval '30 days',null,null);
       create function public.get_web_subscription_portal_context_internal(uuid)
       returns jsonb language sql as $$select case when $1='${leader}' then
-        '{"churchId":"${church}","calculatedTier":{"tierCode":"tier_0_50"}}'::jsonb end$$;
+        '{"churchId":"${church}","calculatedTier":{"tierCode":"tier_0_50"},"subscription":{"status":"trialing","autoRenews":false}}'::jsonb end$$;
     `);
     await db.exec(migration);
     const rows = async (query,args=[]) => (await db.query(query,args)).rows;
@@ -150,7 +150,30 @@ test('license tests bind the approved church, leader, plan and offer and preserv
     await assert.rejects(start(church,leader,'weekly'));
     await assert.rejects(start(church,leader,'annual','other'));
     await assert.rejects(start(church,leader,'quarterly',null,'tier_301_400'));
-    const id=await start();
+    await db.exec(`
+      create table auth.users(id uuid,email text,email_confirmed_at timestamptz,deleted_at timestamptz,is_anonymous boolean,banned_until timestamptz);
+      insert into auth.users values ('${leader}','operator@example.invalid',now(),null,false,null);
+      create table public.users(id uuid,"accountState" text);
+      insert into public.users values ('${leader}','active');
+      create table public.developer_accounts(id uuid,user_id uuid,developer_role text,status text,email text);
+      insert into developer_accounts values(gen_random_uuid(),'${leader}','super_developer','active','operator@example.invalid');
+    `);
+    await db.exec(await readFile(new URL('../../migrations/20261227200338_play_rehearsal_evidence.sql',import.meta.url),'utf8'));
+    const lab=async (id=leader)=>(await rows('select public.play_lab_status($1) as x',[id]))[0].x;
+    const open=async (user=leader,offer='one-month-free')=>(await rows("select public.begin_play_lab($1,$2,'tier_0_50',$3,'quarterly',$4) as x",[user,church,account,offer]))[0].x.sessionId;
+    await db.exec('set role authenticated');
+    await assert.rejects(lab(),/permission/);
+    await assert.rejects(open(),/permission/);
+    await db.exec('reset role');
+    await assert.rejects(lab(otherLeader));
+    await assert.rejects(open(otherLeader));
+    await assert.rejects(open(leader,null));
+    assert.equal((await lab()).canStart,true);
+    const id=await open();
+    await assert.rejects(open());
+    assert.equal((await lab()).canStart,false);
+    const record=async(trial,source)=>(await rows('select public.record_play_lab(token_hash,observed_at,true,$1,$2) as x from private.google_play_test_checkouts where id=$3',[trial,source,id]))[0].x;
+
     const apply = async ({actor=leader,test=true,plan='quarterly',offer='one-month-free',c=church,
       hash=token,acct=account,product='grace_connect_tier_0_50',state='active',delay=1,checkout=id}={}) =>
       (await rows(`select public.apply_google_play_test_internal($1,$2,$3,$4,$5,$6,$7,true,now()+interval '1 day',now()+make_interval(secs=>$8),$9,$10,$11,$12) as x`,
@@ -159,10 +182,22 @@ test('license tests bind the approved church, leader, plan and offer and preserv
       assert.equal((await apply(invalid)).accepted,false);
     }
     assert.equal((await apply()).state,'active');
+    assert.equal((await lab()).entitled,false);
+    assert.equal(await record(true,'client'),true);
+    assert.equal(await record(true,'client'),false);
+    assert.equal((await lab()).entitled,true);
+    assert.equal((await lab()).acknowledged,true);
+    await assert.rejects(open());
     assert.equal((await apply({hash:'c'.repeat(64)})).accepted,false);
     assert.equal((await apply({actor:null,checkout:null,acct:null,delay:5})).state,'active');
+    assert.equal(await record(false,'rtdn'),true);
+    assert.equal((await lab()).entitled,true);
     assert.equal((await apply({actor:null,delay:2})).state,'unchanged');
     assert.equal((await apply({actor:null,state:'cancelled',delay:9})).state,'cancelled');
+    assert.equal(await record(false,'rtdn'),true);
+    assert.equal((await lab()).entitled,false);
+    await db.exec("update developer_accounts set status='disabled'");
+    await assert.rejects(lab());
     assert.deepEqual(await snapshot(),before);
     assert.equal((await rows("select count(*)::int as n from private.google_play_test_checkouts"))[0].n,1);
     await db.exec("update public.church_subscriptions set status='active'");
