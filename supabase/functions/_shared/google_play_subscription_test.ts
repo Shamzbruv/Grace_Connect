@@ -5,6 +5,7 @@ import {
   interpretPlayPurchase,
   playPlans,
   playProduct,
+  playReadiness,
   testChurchId,
   validSelection,
 } from "./google_play_subscription.ts";
@@ -147,6 +148,20 @@ Deno.test("All 25 allowed plans support an eligible one-month offer and base ren
     }))
   );
   assertEquals(checkPlayDrafts(products, offers), { plans: 25, trials: 25 });
+  const live = products.map((p) => ({
+    ...p,
+    basePlans: p.basePlans.map((b) => ({ ...b, state: "ACTIVE" })),
+  }));
+  const liveOffers = offers.map((o) => ({ ...o, state: "ACTIVE" }));
+  assertEquals(
+    playReadiness(live, liveOffers).rows.filter((r) => r.ready).length,
+    25,
+  );
+  liveOffers[1].state = "INACTIVE";
+  assertEquals(playReadiness(live, liveOffers).active, {
+    plans: 25,
+    trials: 24,
+  });
   offers[1].phases[0].duration = "P1W";
   assertEquals(checkPlayDrafts(products, offers), { plans: 25, trials: 24 });
   assertEquals(playProduct("tier_1_99"), null);

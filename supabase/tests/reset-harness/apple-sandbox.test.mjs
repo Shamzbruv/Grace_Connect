@@ -42,6 +42,21 @@ test('Apple sandbox binds restored orders, handles stale V2 notifications and ne
     }
     assert.equal(await apply('active',3),'revoked');
     assert.equal(await apply('active',6),'revoked');
+    const event = crypto.randomUUID();
+    const status=()=>one("select public.apple_sandbox_access('test',$1)",[actor]);
+    assert.equal((await status()).sandboxActive,false);
+    const reversal=(ms,kind,expiry)=>one(
+      "select public.apply_apple_sandbox('test',null,$1,$2,'100','101',$3,'active',now()+make_interval(days=>$4),true,$5,$6)",
+      [token,product,ms,expiry,event,kind]);
+    assert.equal(await reversal(7,'REFUND_REVERSED',1),'active');
+    const restored=await status();
+    assert.equal(restored.sandboxActive,true);
+    assert.equal(await reversal(8,'REFUND_REVERSED',90),'active');
+    assert.deepEqual(await status(),restored);
+    assert.equal(await reversal(9,'REVOKE',1),null);
+    assert.equal(await apply('revoked',10),'revoked');
+    assert.equal(await reversal(12,'REFUND_REVERSED',1),'revoked');
+    assert.equal((await status()).sandboxActive,false);
     await db.exec('reset role');
     assert.equal(await one('select status from public.church_subscriptions'),'trialing');
     await db.exec("update public.church_subscriptions set status='active'; set role service_role");

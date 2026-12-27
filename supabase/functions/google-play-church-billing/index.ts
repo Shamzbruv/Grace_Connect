@@ -6,6 +6,7 @@ import {
 } from "npm:jose@6.1.0";
 import {
   accessTokenFromRequest,
+  anonClient,
   authenticatedUser,
   handleOptions,
   jsonResponse,
@@ -19,6 +20,7 @@ import {
   playPackage,
   playPlans,
   playProduct,
+  playReadiness,
   testChurchId,
   validSelection,
 } from "../_shared/google_play_subscription.ts";
@@ -130,7 +132,8 @@ async function reconcile(
 ) {
   const headers = { Authorization: "Bearer " + await publisherToken(settings) };
   const observedAt = new Date();
-  const lookupUrl = publisherUrl + "/subscriptionsv2/tokens/" + encodeURIComponent(token);
+  const lookupUrl = publisherUrl + "/subscriptionsv2/tokens/" +
+    encodeURIComponent(token);
   const lookup = await fetch(
     lookupUrl,
     {
@@ -158,9 +161,7 @@ async function reconcile(
   );
   if (
     !purchase ||
-    !allowedPurchase(settings.mode, settings.testChurch, purchase.test) ||
-    (settings.mode === "production" &&
-      (purchase.basePlanId !== "monthly" || purchase.offerId !== null))
+    !allowedPurchase(settings.mode, settings.testChurch, purchase.test)
   ) {
     if (actor) {
       throw new BillingError(
@@ -196,14 +197,16 @@ async function reconcile(
       p_base_plan: purchase.basePlanId,
       p_offer_id: purchase.offerId,
     })
-    : await client.rpc("apply_google_play_subscription_internal", {
+    : await client.rpc("settle_play_plan", {
       ...common,
       p_linked_token_hash: purchase.linkedToken
         ? await sha256(purchase.linkedToken)
         : null,
       p_start: purchase.start,
       p_successful_order_id: purchase.order,
-      p_test_church_id: null,
+      p_base_plan: purchase.basePlanId,
+      p_offer_id: purchase.offerId,
+      p_is_test: purchase.test,
     });
   if (error) {
     throw new BillingError(
@@ -225,16 +228,18 @@ async function reconcile(
     const confirmed = await acknowledgeVerifiedPurchase(
       purchase,
       snapshot.acknowledgementState,
-      () => fetch(
-        publisherUrl + "/subscriptions/" + encodeURIComponent(purchase.product) +
-          "/tokens/" + encodeURIComponent(token) + ":acknowledge",
-        {
-          method: "POST",
-          headers: { ...headers, "Content-Type": "application/json" },
-          body: "{}",
-          signal: AbortSignal.timeout(10_000),
-        },
-      ),
+      () =>
+        fetch(
+          publisherUrl + "/subscriptions/" +
+            encodeURIComponent(purchase.product) +
+            "/tokens/" + encodeURIComponent(token) + ":acknowledge",
+          {
+            method: "POST",
+            headers: { ...headers, "Content-Type": "application/json" },
+            body: "{}",
+            signal: AbortSignal.timeout(10_000),
+          },
+        ),
       () => fetch(lookupUrl, { headers, signal: AbortSignal.timeout(10_000) }),
     );
     if (!confirmed) {
@@ -291,22 +296,7 @@ async function receiveNotification(
     if (settings.mode === "test") {
       // No token lookup, purchase acknowledgement or entitlement write.
       try {
-        const headers = {
-          Authorization: "Bearer " + await publisherToken(settings),
-        };
-        const url =
-          "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" +
-          playPackage + "/subscriptions";
-        const [products, offers] = await Promise.all(
-          ["", "/-/basePlans/-/offers"].map(async (suffix) => {
-            const response = await fetch(url + suffix + "?pageSize=100", {
-              headers,
-              signal: AbortSignal.timeout(12000),
-            });
-            if (!response.ok) throw new Error("Play catalog read failed");
-            return response.json();
-          }),
-        );
+        const { products, offers } = await loadCatalog(settings);
         const audit = checkPlayDrafts(
           products.subscriptions ?? [],
           offers.subscriptionOffers ?? [],
@@ -324,6 +314,29 @@ async function receiveNotification(
   }
 }
 
+async function loadCatalog(settings: Config) {
+  const headers = {
+    Authorization: "Bearer " + await publisherToken(settings),
+  };
+  const url =
+    "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" +
+    playPackage + "/subscriptions";
+  const [products, offers] = await Promise.all(
+    ["", "/-/basePlans/-/offers"].map(async (suffix) => {
+      const response = await fetch(url + suffix + "?pageSize=100", {
+        headers,
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw new Error("Play catalog read failed");
+      return response.json();
+    }),
+  );
+
+  if (products.nextPageToken || offers.nextPageToken) {
+    throw Error("Incomplete catalog");
+  }
+  return { products, offers };
+}
 Deno.serve(async (request) => {
   const options = handleOptions(request);
   if (options) return options;
@@ -345,6 +358,23 @@ Deno.serve(async (request) => {
       throw new BillingError("A JSON object is required.", 400);
     }
     const settings = config();
+    if (body.action === "operator_catalog" && settings) {
+      const token = accessTokenFromRequest(request);
+      if (!token) return jsonResponse({ error: "Forbidden" }, 403);
+      // Verify the presented token with the project's gateway, never with a privileged fallback.
+      const check = await anonClient(token).rpc("play_catalog_operator");
+      if (check.error || check.data !== true) {
+        return jsonResponse({ error: "Forbidden" }, 403);
+      }
+      const { products, offers } = await loadCatalog(settings);
+      return Response.json({
+        mode: settings.mode,
+        ...playReadiness(
+          products.subscriptions ?? [],
+          offers.subscriptionOffers ?? [],
+        ),
+      }, { headers: { "cache-control": "no-store" } });
+    }
     if (body.message) {
       if (!settings) {
         throw new BillingError("Google Play billing is unavailable.", 503);
@@ -409,7 +439,7 @@ Deno.serve(async (request) => {
         productId,
         testMode,
         trialBypass,
-        basePlanIds: testMode ? playPlans(tier) : ["monthly"],
+        basePlanIds: playPlans(tier),
         // Preserve the existing production client's monthly contract.
         ...(testMode ? {} : { basePlanId: "monthly" }),
       });
@@ -421,8 +451,7 @@ Deno.serve(async (request) => {
     if (
       !productId || body.productId !== productId ||
       (!legacy && body.testMode !== testMode) ||
-      !validSelection(tier, plan, offer) ||
-      (!testMode && (plan !== "monthly" || offer !== null))
+      !validSelection(tier, plan, offer)
     ) {
       throw new BillingError(
         "Your church plan changed. Refresh the page and try again.",
@@ -442,7 +471,11 @@ Deno.serve(async (request) => {
         p_base_plan: plan,
         p_offer_id: offer,
       })
-      : await client.rpc("start_google_play_checkout_internal", args);
+      : await client.rpc("begin_play_plan", {
+        ...args,
+        p_base_plan: plan,
+        p_offer_id: offer,
+      });
     if (startError) {
       const status = startError.code === "54000" ? 429 : 409;
       const message = startError.code === "23514" || status === 429

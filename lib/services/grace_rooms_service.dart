@@ -101,7 +101,8 @@ class GraceRoomMessage {
     required this.roomId,
     required this.body,
     this.anonymousName = 'Anonymous',
-    this.authorId = '',
+    this.mine = false,
+    this.pending = false,
     this.createdAt,
     this.expiresAt,
   });
@@ -110,7 +111,7 @@ class GraceRoomMessage {
   final String roomId;
   final String body;
   final String anonymousName;
-  final String authorId;
+  final bool mine, pending;
   final DateTime? createdAt;
   final DateTime? expiresAt;
 
@@ -122,8 +123,8 @@ class GraceRoomMessage {
       anonymousName: data['anonymous_name']?.toString() ??
           data['alias']?.toString() ??
           'Anonymous',
-      authorId:
-          data['author_id']?.toString() ?? data['user_id']?.toString() ?? '',
+      mine: data['mine'] == true,
+      pending: data['pending'] == true,
       createdAt: _dateValue(data['created_at']),
       expiresAt: _dateValue(data['expires_at']),
     );
@@ -144,7 +145,6 @@ class GraceRoomsService {
       : _supabase = client ?? Supabase.instance.client;
 
   final SupabaseClient _supabase;
-  DateTime? _lastExpiredMessageCleanupAt;
 
   String? get _userId => _supabase.auth.currentUser?.id;
 
@@ -252,248 +252,60 @@ class GraceRoomsService {
     );
   }
 
-  Future<void> joinRoom(String roomId) async {
-    final userId = _userId;
-    if (userId == null || roomId.trim().isEmpty) return;
-    await _deleteExpiredMessages();
-
-    try {
-      await _supabase.rpc(
-        'touch_grace_room_presence',
-        params: {'target_room_id': roomId},
-      );
-      return;
-    } catch (error) {
-      debugPrint('Grace Room presence RPC unavailable: $error');
-      try {
-        await _supabase.rpc(
-          'join_grace_room',
-          params: {'target_room_id': roomId},
-        );
-        return;
-      } catch (fallbackError) {
-        debugPrint('Join Grace Room RPC unavailable: $fallbackError');
-      }
-    }
-
-    try {
-      await _supabase.from('grace_room_participants').upsert(
-        {
-          'room_id': roomId,
-          'user_id': userId,
-          'anonymous_name': _anonymousName(roomId, userId),
-          'last_seen_at': DateTime.now().toUtc().toIso8601String(),
-        },
-        onConflict: 'room_id,user_id',
-      );
-    } catch (error) {
-      if (_isMissingGraceRoomsSchema(error)) {
-        debugPrint('Grace Room participant schema missing: $error');
-        return;
-      }
-      rethrow;
-    }
+  Future<dynamic> _room(String op, String id,
+      {String? msg, String? content}) async {
+    if (_userId == null || !_permanentRoomIds.contains(id))
+      throw StateError('Room unavailable');
+    return _supabase.rpc('grace_participate',
+        params: {'op': op, 'r': id, 'msg': msg, 'content': content});
   }
 
-  Future<void> heartbeatRoom(String roomId) => joinRoom(roomId);
-
+  Future<String> joinRoom(String roomId) async =>
+      await _room('join', roomId) as String;
+  Future<String> heartbeatRoom(String roomId) => joinRoom(roomId);
   Future<void> leaveRoom(String roomId) async {
-    final userId = _userId;
-    final cleanRoomId = roomId.trim();
-    if (userId == null || cleanRoomId.isEmpty) return;
-
     try {
-      await _supabase.rpc(
-        'leave_grace_room',
-        params: {'target_room_id': cleanRoomId},
-      );
-    } catch (error) {
-      debugPrint('Leave Grace Room RPC unavailable: $error');
-      try {
-        await _supabase
-            .from('grace_room_participants')
-            .update({
-              'last_seen_at':
-                  DateTime.fromMillisecondsSinceEpoch(0, isUtc: true)
-                      .toIso8601String()
-            })
-            .eq('room_id', cleanRoomId)
-            .eq('user_id', userId);
-      } catch (fallbackError) {
-        debugPrint('Could not expire Grace Room presence: $fallbackError');
-      }
-    }
-  }
-
-  Stream<List<GraceRoomMessage>> watchMessages(String roomId) async* {
-    // A REST session can be ready before Realtime receives its auth event.
-    // Apply it before joining so participant-only message policies see the
-    // signed-in member from the first subscription.
-    final token = _supabase.auth.currentSession?.accessToken;
-    if (token == null) {
-      yield const <GraceRoomMessage>[];
-      return;
-    }
-    await _supabase.realtime.setAuth(token);
-    yield* _supabase
-        .from('grace_room_messages')
-        .stream(primaryKey: ['id'])
-        .eq('room_id', roomId)
-        .order('created_at', ascending: false)
-        .limit(200)
-        .map((rows) {
-          final messages = rows
-              .map((row) => GraceRoomMessage.fromMap(row))
-              .where(
-                (message) =>
-                    message.body.trim().isNotEmpty && _isActiveMessage(message),
-              )
-              .toList()
-            ..sort((a, b) {
-              final aDate =
-                  a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-              final bDate =
-                  b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-              return aDate.compareTo(bDate);
-            });
-          return messages;
-        });
+      await _room('leave', roomId);
+    } catch (_) {/* Server heartbeat expires automatically. */}
   }
 
   Future<List<GraceRoomMessage>> fetchMessages(String roomId) async {
-    await _deleteExpiredMessages();
+    final rows = await _room('feed', roomId) as List;
+    return rows
+        .map((row) => GraceRoomMessage.fromMap(Map<String, dynamic>.from(row)))
+        .toList();
+  }
+
+  Future<void> sendMessage(
+      {required String roomId, required String body}) async {
+    await _room('send', roomId, content: body.trim());
+  }
+
+  Future<void> block(GraceRoomMessage post) async {
+    await _room('block', post.roomId, msg: post.id);
+  }
+
+  Future<void> report(GraceRoomMessage post, String reason) async {
+    await _room('report', post.roomId, msg: post.id, content: reason);
+  }
+
+  Future<bool> canReview() async {
     try {
-      final cutoff = DateTime.now().toUtc().subtract(messageLifetime);
-      final rows = await _supabase
-          .from('grace_room_messages')
-          .select()
-          .eq('room_id', roomId)
-          .gte('created_at', cutoff.toIso8601String())
-          .order('created_at', ascending: false)
-          .limit(200);
-      return rows
-          .map(
-              (row) => GraceRoomMessage.fromMap(Map<String, dynamic>.from(row)))
-          .where(_isActiveMessage)
-          .toList()
-          .reversed
-          .toList();
-    } catch (error) {
-      debugPrint('Grace Room messages unavailable: $error');
-      rethrow;
+      return await _supabase
+              .rpc('grace_participate', params: {'op': 'can_review'}) ==
+          true;
+    } catch (_) {
+      return false;
     }
   }
 
-  Future<void> sendMessage({
-    required String roomId,
-    required String body,
-  }) async {
-    final userId = _userId;
-    final cleanRoomId = roomId.trim();
-    final cleanBody = body.trim();
-    if (userId == null || cleanRoomId.isEmpty || cleanBody.isEmpty) return;
-    await joinRoom(cleanRoomId);
-    await _deleteExpiredMessages();
-
-    final row = {
-      'room_id': cleanRoomId,
-      'author_id': userId,
-      'anonymous_name': _anonymousName(cleanRoomId, userId),
-      'body': cleanBody,
-      'expires_at':
-          DateTime.now().toUtc().add(messageLifetime).toIso8601String(),
-    };
-
-    try {
-      await _supabase.from('grace_room_messages').insert(row);
-    } catch (error) {
-      if (_isMissingGraceRoomsSchema(error)) {
-        throw const GraceRoomsSetupException();
-      }
-      final message = error.toString();
-      if (!message.contains('expires_at')) rethrow;
-      row.remove('expires_at');
-      try {
-        await _supabase.from('grace_room_messages').insert(row);
-      } catch (fallbackError) {
-        if (_isMissingGraceRoomsSchema(fallbackError)) {
-          throw const GraceRoomsSetupException();
-        }
-        rethrow;
-      }
-    }
-  }
-
-  Future<void> _deleteExpiredMessages({bool force = false}) async {
-    final now = DateTime.now().toUtc();
-    final lastCleanup = _lastExpiredMessageCleanupAt;
-    if (!force &&
-        lastCleanup != null &&
-        now.difference(lastCleanup) < const Duration(minutes: 5)) {
-      return;
-    }
-    _lastExpiredMessageCleanupAt = now;
-
-    try {
-      await _supabase.rpc('delete_expired_grace_room_messages');
-    } catch (error) {
-      debugPrint('Grace Room message cleanup unavailable: $error');
-    }
-  }
-
-  static bool _isActiveMessage(GraceRoomMessage message) {
-    final now = DateTime.now().toUtc();
-    final expiresAt = message.expiresAt;
-    if (expiresAt != null) return expiresAt.toUtc().isAfter(now);
-
-    final createdAt = message.createdAt;
-    if (createdAt == null) return true;
-    return createdAt.toUtc().isAfter(now.subtract(messageLifetime));
-  }
-
-  static bool _isMissingGraceRoomsSchema(Object error) {
-    if (error is PostgrestException) {
-      if (error.code == 'PGRST205') return true;
-      final message = error.message.toLowerCase();
-      return message.contains('grace_room') && message.contains('schema cache');
-    }
-
-    final message = error.toString().toLowerCase();
-    return message.contains('pgrst205') &&
-        message.contains('grace_room') &&
-        message.contains('schema cache');
-  }
-
-  static String _anonymousName(String roomId, String userId) {
-    const adjectives = [
-      'Gentle',
-      'Steady',
-      'Bright',
-      'Hopeful',
-      'Quiet',
-      'Brave',
-      'Warm',
-      'Faithful',
-    ];
-    const nouns = [
-      'Grace',
-      'Light',
-      'Peace',
-      'Mercy',
-      'Anchor',
-      'Dawn',
-      'Hope',
-      'Prayer',
-    ];
-    final seed = '$roomId:$userId';
-    var hash = 0;
-    for (final codeUnit in seed.codeUnits) {
-      hash = (hash * 31 + codeUnit) & 0x7fffffff;
-    }
-    final adjective = adjectives[hash % adjectives.length];
-    final noun = nouns[(hash ~/ adjectives.length) % nouns.length];
-    final suffix = (hash % 1000).toString().padLeft(3, '0');
-    return '$adjective $noun $suffix';
+  Future<List<Map>> queue() async =>
+      (await _supabase.rpc('grace_participate', params: {'op': 'queue'})
+              as List)
+          .cast<Map>();
+  Future<void> decide(String message, String action) async {
+    await _supabase
+        .rpc('grace_participate', params: {'op': action, 'msg': message});
   }
 
   static List<GraceRoom> _mergePermanentRooms(List<GraceRoom> remoteRooms) {

@@ -13,6 +13,13 @@ create table private.apple_sandbox_orders (
 alter table private.apple_sandbox_orders enable row level security;
 revoke all on private.apple_sandbox_orders from public, anon, authenticated, service_role;
 
+create table private.apple_sandbox_events (
+ event_id uuid primary key, token uuid references private.apple_sandbox_orders(token),
+ kind text not null, observed_at timestamptz default now()
+);
+alter table private.apple_sandbox_events enable row level security;
+revoke all on private.apple_sandbox_events from public,anon,authenticated,service_role;
+
 create function public.begin_apple_sandbox(p_church text,p_actor uuid,p_product text)
 returns uuid language plpgsql security definer set search_path='' as $$
 declare ctx jsonb; tier text; existing private.apple_sandbox_orders; result uuid;
@@ -48,7 +55,7 @@ begin
  return result;
 end $$;
 create function public.apply_apple_sandbox(p_church text,p_actor uuid,p_token uuid,p_product text,
- p_original text,p_transaction text,p_signed bigint,p_state text,p_end timestamptz,p_renews boolean)
+ p_original text,p_transaction text,p_signed bigint,p_state text,p_end timestamptz,p_renews boolean,p_event uuid default null,p_kind text default null)
 returns text language plpgsql security definer set search_path='' as $$
 declare r private.apple_sandbox_orders;
 begin
@@ -59,16 +66,43 @@ begin
  select * into r from private.apple_sandbox_orders where token=p_token and product=p_product
    and church_id=p_church and (p_actor is null or p_actor=actor) for update;
  if not found or (r.original_id is not null and r.original_id<>p_original) then return null; end if;
+ if p_event is not null then
+   if p_actor is not null or nullif(p_kind,'') is null then return null; end if;
+   insert into private.apple_sandbox_events(event_id,token,kind) values(p_event,r.token,p_kind) on conflict do nothing;
+   if not found then
+     if not exists(select from private.apple_sandbox_events where event_id=p_event and token=r.token and kind=p_kind)
+     then return null; end if;
+     return r.state;
+   end if;
+ end if;
  if r.signed_ms>p_signed or (r.signed_ms=p_signed and r.state='revoked') then return r.state; end if;
- if r.state='revoked' and r.transaction_id=p_transaction and p_state<>'revoked' then return r.state; end if;
+ if r.state='revoked' and r.transaction_id=p_transaction and p_state<>'revoked'
+    and not (p_event is not null and p_kind='REFUND_REVERSED' and p_signed>r.signed_ms)
+    then return r.state; end if;
  update private.apple_sandbox_orders set original_id=p_original,transaction_id=p_transaction,signed_ms=p_signed,
-    expires_at=p_end,auto_renews=p_renews,state=p_state where token=r.token;
+    expires_at=p_end,auto_renews=(p_renews and p_state in ('active','billing_retry','grace_period')),state=p_state where token=r.token;
  return p_state;
 end $$;
 revoke all on function public.begin_apple_sandbox(text,uuid,text),
- public.apply_apple_sandbox(text,uuid,uuid,text,text,text,bigint,text,timestamptz,boolean)
+ public.apply_apple_sandbox(text,uuid,uuid,text,text,text,bigint,text,timestamptz,boolean,uuid,text)
  from public, anon, authenticated;
 grant execute on function public.begin_apple_sandbox(text,uuid,text),
- public.apply_apple_sandbox(text,uuid,uuid,text,text,text,bigint,text,timestamptz,boolean)
+ public.apply_apple_sandbox(text,uuid,uuid,text,text,text,bigint,text,timestamptz,boolean,uuid,text)
  to service_role;
+-- Read the sandbox projection without writing to the shared production subscription.
+create function public.apple_sandbox_access(p_church text,p_actor uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare ctx jsonb; o private.apple_sandbox_orders;
+begin
+ if auth.role() is distinct from 'service_role' or p_actor is null or p_church is null then raise exception 'Forbidden'; end if;
+ ctx:=public.get_web_subscription_portal_context_internal(p_actor);
+ if ctx->>'churchId' is distinct from p_church then raise exception 'Wrong church'; end if;
+ select * into o from private.apple_sandbox_orders where church_id=p_church and state<>'reserved'
+ order by signed_ms desc limit 1;
+ return jsonb_build_object('subscription',ctx->'subscription','sandboxActive',
+   coalesce(o.state in ('active','grace_period') and o.expires_at>now(),false),
+   'state',o.state,'autoRenews',o.auto_renews,'expiresAt',o.expires_at);
+end $$;
+revoke all on function public.apple_sandbox_access from public,anon,authenticated;
+grant execute on function public.apple_sandbox_access to service_role;
 commit;

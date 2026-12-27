@@ -57,6 +57,8 @@ class GooglePlayChurchBilling {
     final result = await _call('catalog', churchId: churchId);
     final product = result['productId'];
     if (product is! String || result['basePlanIds'] is! List) return null;
+    // A distribution build must never open a license-test checkout.
+    if (kReleaseMode && result['testMode'] != false) return null;
     final test = result['testMode'] == true;
     final periods = [
       for (final period in const ['monthly', 'quarterly', 'annual'])
@@ -88,6 +90,9 @@ class GooglePlayChurchBilling {
     required PlayCatalog catalog,
     required PlayPlan plan,
   }) async {
+    if (kReleaseMode && (catalog.testMode || catalog.trialBypass)) {
+      throw StateError('Refresh the subscription offer');
+    }
     // A Play order may exist before our server has accepted it. Never
     // launch a second checkout while this account already owns the product.
     final owned = await _channel.invokeListMethod<dynamic>('restore');

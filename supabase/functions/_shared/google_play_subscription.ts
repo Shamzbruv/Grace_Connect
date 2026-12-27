@@ -138,6 +138,11 @@ type SubscriptionDraft = {
   basePlans: {
     basePlanId: string;
     state: string;
+    regionalConfigs?: {
+      regionCode: string;
+      newSubscriberAvailability?: boolean;
+      price?: { currencyCode: string; units?: string; nanos?: number };
+    }[];
     autoRenewingBasePlanType?: { billingPeriodDuration: string };
   }[];
 };
@@ -150,7 +155,7 @@ type OfferDraft = {
   phases: {
     duration: string;
     recurrenceCount: number;
-    regionalConfigs: { free?: unknown }[];
+    regionalConfigs: { regionCode?: string; free?: unknown }[];
   }[];
 };
 
@@ -158,6 +163,7 @@ type OfferDraft = {
 export function checkPlayDrafts(
   products: SubscriptionDraft[],
   offers: OfferDraft[],
+  expectedState = "DRAFT",
 ) {
   const periods = new Map([["monthly", "P1M"], ["quarterly", "P3M"], [
     "annual",
@@ -170,7 +176,7 @@ export function checkPlayDrafts(
     for (const id of playPlans(tier)) {
       const plan = product.basePlans.find((p) => p.basePlanId === id);
       if (
-        plan?.state !== "DRAFT" ||
+        plan?.state !== expectedState ||
         plan.autoRenewingBasePlanType?.billingPeriodDuration !== periods.get(id)
       ) continue;
       plans++;
@@ -180,7 +186,7 @@ export function checkPlayDrafts(
       );
       const phase = offer?.phases?.[0];
       if (
-        offer?.state === "DRAFT" && offer.targeting?.acquisitionRule &&
+        offer?.state === expectedState && offer.targeting?.acquisitionRule &&
         offer.phases.length === 1 && phase?.duration === "P1M" &&
         phase.recurrenceCount === 1 &&
         phase.regionalConfigs.length > 0 && phase.regionalConfigs.every((r) =>
@@ -230,4 +236,47 @@ export async function acknowledgeVerifiedPurchase(
     if (!current.acknowledgementPending) return false;
   }
   return false;
+}
+
+// No customer, order, token or credential information in this operator-only read.
+export function playReadiness(
+  products: SubscriptionDraft[],
+  offers: OfferDraft[],
+) {
+  const rows = tiers.flatMap((tier) =>
+    playPlans(tier).map((id) => {
+      const productId = playProduct(tier)!;
+      const plan = products.find((p) => p.productId === productId)?.basePlans
+        .find((p) => p.basePlanId === id);
+      const trial = offers.find((o) =>
+        o.productId === productId && o.basePlanId === id &&
+        o.offerId === trialOfferId
+      );
+      const us = plan?.regionalConfigs?.find((c) => c.regionCode === "US")
+        ?.price;
+      const counts = plan && trial
+        ? checkPlayDrafts([{ productId, basePlans: [plan] }], [trial], "ACTIVE")
+        : null;
+      return {
+        productId,
+        id,
+        plan: plan?.state,
+        trial: trial?.state,
+        ready: counts?.trials === 1,
+        us,
+        jm: plan?.regionalConfigs?.find((c) => c.regionCode === "JM")?.price,
+        jmTrial: trial?.phases?.[0]?.regionalConfigs?.some((c) =>
+          c.regionCode === "JM" && c.free != null
+        ),
+        jamaica: plan?.regionalConfigs?.some((c) =>
+          c.regionCode === "JM" && c.newSubscriberAvailability === true
+        ),
+      };
+    })
+  );
+  return {
+    rows,
+    active: checkPlayDrafts(products, offers, "ACTIVE"),
+    draft: checkPlayDrafts(products, offers),
+  };
 }

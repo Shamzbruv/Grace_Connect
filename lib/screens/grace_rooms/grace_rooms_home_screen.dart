@@ -2,6 +2,7 @@ import 'package:grace_connect/tutorial/tutorial_anchor.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/grace_rooms_service.dart';
+import 'moderation_queue.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/ui/app_scaffold.dart';
 
@@ -14,6 +15,7 @@ class GraceRoomsHomeScreen extends StatefulWidget {
 
 class _GraceRoomsHomeScreenState extends State<GraceRoomsHomeScreen> {
   final GraceRoomsService _service = GraceRoomsService();
+  late final _moderator = _service.canReview();
   late Stream<List<GraceRoom>> _roomsStream;
 
   @override
@@ -32,6 +34,20 @@ class _GraceRoomsHomeScreenState extends State<GraceRoomsHomeScreen> {
     return AppScaffold(
       tutorialId: 'grace_rooms',
       title: 'Grace Rooms',
+      actions: [
+        FutureBuilder<bool>(
+            future: _moderator,
+            builder: (context, snapshot) => snapshot.data == true
+                ? IconButton(
+                    tooltip: 'Review room posts',
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ModerationQueue(service: _service))),
+                    icon: const Icon(Icons.fact_check_outlined))
+                : const SizedBox.shrink())
+      ],
       showBottomMenu: true,
       body: DecoratedBox(
         decoration: BoxDecoration(
@@ -144,7 +160,7 @@ class _GraceRoomsHeader extends StatelessWidget {
                 Text(
                   loading
                       ? 'Refreshing room presence'
-                      : 'Always open for anonymous support',
+                      : 'Moderated prayer and support',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -249,7 +265,7 @@ class _GraceRoomCard extends StatelessWidget {
                           ),
                           _RoomPill(
                             icon: Icons.visibility_off_outlined,
-                            label: 'Anonymous',
+                            label: 'Private alias',
                             color: accent,
                           ),
                           _RoomPill(

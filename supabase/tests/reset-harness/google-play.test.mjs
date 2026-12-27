@@ -54,6 +54,31 @@ test('Play renews only the verified church, deduplicates orders, and prevents ov
     `);
     await db.exec(sql);
     const value = async (statement, args = []) => (await db.query(statement, args)).rows[0]?.result;
+    for(const file of ['20261213230840_isolate_google_play_test_checkouts','20261227125116_google_play_production_plans']){
+      await db.exec(await readFile(new URL('../../migrations/'+file+'.sql',import.meta.url),'utf8'));
+    }
+    await db.exec('set role authenticated');
+    await assert.rejects(db.exec("select public.begin_play_plan(null,null,null,null,null,null)"), /permission denied/);
+    await db.exec('reset role');
+    await db.exec('begin');
+    const begin = () => value("select public.begin_play_plan($1,'church-a','tier_0_50',$2,'quarterly','one-month-free') as result",[leader,account]);
+    await db.exec("insert into church_subscriptions(church_id,status,current_period_end) values ('church-a','trialing',now()+interval '30 days')");
+    await assert.rejects(begin(),/active subscription/);
+    await db.exec('rollback; begin');
+    const selected=await begin();
+    const settle=(plan,offer,isTest)=>value(`
+      select public.settle_play_plan($1,$2,$3,$4,null,'grace_connect_tier_0_50','SUBSCRIPTION_STATE_ACTIVE','active',true,
+      now(),now()+interval '3 months','order',now(),$5,$6,$7) as result`,
+      [selected.sessionId,account,leader,token,plan,offer,isTest]);
+    await assert.rejects(settle('quarterly','one-month-free',true),/Invalid production/);
+    await db.exec('rollback; begin');
+    const live = await begin();
+    selected.sessionId=live.sessionId;
+    assert.equal((await settle('monthly','one-month-free',false)).accepted,false);
+    assert.equal((await settle('quarterly',null,false)).accepted,false);
+    assert.equal((await settle('quarterly','one-month-free',false)).state,'active');
+    assert.equal(await value('select count(*)::int as result from public.church_subscriptions'),1);
+    await db.exec('rollback');
     const start = (actor = leader, church = 'church-a') => value(
       "select public.start_google_play_checkout_internal($1,$2,'tier_0_50',$3) as result",
       [actor, church, account],

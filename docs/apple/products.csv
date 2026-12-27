@@ -1,26 +1,26 @@
-product_id,tier,period,eligible_trial,group,production_price
-love.graceconnect.tier_0_50.monthly,tier_0_50,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_0_50.quarterly,tier_0_50,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_0_50.annual,tier_0_50,P1Y,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_51_100.monthly,tier_51_100,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_51_100.quarterly,tier_51_100,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_51_100.annual,tier_51_100,P1Y,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_101_150.monthly,tier_101_150,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_101_150.quarterly,tier_101_150,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_101_150.annual,tier_101_150,P1Y,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_151_200.monthly,tier_151_200,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_151_200.quarterly,tier_151_200,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_151_200.annual,tier_151_200,P1Y,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_201_300.monthly,tier_201_300,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_201_300.quarterly,tier_201_300,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_201_300.annual,tier_201_300,P1Y,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_301_400.monthly,tier_301_400,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_301_400.quarterly,tier_301_400,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_401_500.monthly,tier_401_500,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_401_500.quarterly,tier_401_500,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_501_700.monthly,tier_501_700,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_501_700.quarterly,tier_501_700,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_701_900.monthly,tier_701_900,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_701_900.quarterly,tier_701_900,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_901_1000.monthly,tier_901_1000,P1M,P1M,Church access,OWNER APPROVAL REQUIRED
-love.graceconnect.tier_901_1000.quarterly,tier_901_1000,P3M,P1M,Church access,OWNER APPROVAL REQUIRED
+product_id,tier,period,eligible_trial,group,play_jm_usd_reference
+love.graceconnect.tier_0_50.monthly,tier_0_50,P1M,P1M,Church access,16.99
+love.graceconnect.tier_0_50.quarterly,tier_0_50,P3M,P1M,Church access,48.00
+love.graceconnect.tier_0_50.annual,tier_0_50,P1Y,P1M,Church access,180.00
+love.graceconnect.tier_51_100.monthly,tier_51_100,P1M,P1M,Church access,33.99
+love.graceconnect.tier_51_100.quarterly,tier_51_100,P3M,P1M,Church access,97.00
+love.graceconnect.tier_51_100.annual,tier_51_100,P1Y,P1M,Church access,359.00
+love.graceconnect.tier_101_150.monthly,tier_101_150,P1M,P1M,Church access,49.99
+love.graceconnect.tier_101_150.quarterly,tier_101_150,P3M,P1M,Church access,145.00
+love.graceconnect.tier_101_150.annual,tier_101_150,P1Y,P1M,Church access,539.00
+love.graceconnect.tier_151_200.monthly,tier_151_200,P1M,P1M,Church access,69.99
+love.graceconnect.tier_151_200.quarterly,tier_151_200,P3M,P1M,Church access,194.00
+love.graceconnect.tier_151_200.annual,tier_151_200,P1Y,P1M,Church access,718.00
+love.graceconnect.tier_201_300.monthly,tier_201_300,P1M,P1M,Church access,84.99
+love.graceconnect.tier_201_300.quarterly,tier_201_300,P3M,P1M,Church access,242.00
+love.graceconnect.tier_201_300.annual,tier_201_300,P1Y,P1M,Church access,898.00
+love.graceconnect.tier_301_400.monthly,tier_301_400,P1M,P1M,Church access,99.99
+love.graceconnect.tier_301_400.quarterly,tier_301_400,P3M,P1M,Church access,291.00
+love.graceconnect.tier_401_500.monthly,tier_401_500,P1M,P1M,Church access,119.99
+love.graceconnect.tier_401_500.quarterly,tier_401_500,P3M,P1M,Church access,339.00
+love.graceconnect.tier_501_700.monthly,tier_501_700,P1M,P1M,Church access,134.99
+love.graceconnect.tier_501_700.quarterly,tier_501_700,P3M,P1M,Church access,388.00
+love.graceconnect.tier_701_900.monthly,tier_701_900,P1M,P1M,Church access,154.99
+love.graceconnect.tier_701_900.quarterly,tier_701_900,P3M,P1M,Church access,436.00
+love.graceconnect.tier_901_1000.monthly,tier_901_1000,P1M,P1M,Church access,169.99
+love.graceconnect.tier_901_1000.quarterly,tier_901_1000,P3M,P1M,Church access,485.00

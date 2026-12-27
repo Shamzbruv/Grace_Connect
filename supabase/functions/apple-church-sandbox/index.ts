@@ -46,6 +46,15 @@ Deno.serve(async (request) => {
         { p_actor_id: actor },
       );
       if (error || data?.churchId !== church) return reply(403);
+      if (body.action === "status") {
+        const { data: access, error: failure } = await client.rpc(
+          "apple_sandbox_access",
+          { p_church: church, p_actor: actor },
+        );
+        return failure || !access
+          ? reply(503)
+          : reply(200, { sandbox: true, access });
+      }
       if (body.action === "begin") {
         if (
           !appleProducts(data.calculatedTier?.tierCode).includes(body.product)
@@ -79,6 +88,12 @@ Deno.serve(async (request) => {
     if (notification && event?.notificationType === "TEST") {
       return reply(200, { sandbox: true });
     }
+    if (
+      notification &&
+      (!event?.notificationUUID || !event.notificationType ||
+        event.data?.bundleId !== bundle ||
+        event.data.environment !== Environment.SANDBOX)
+    ) return reply(400);
     const signed = notification
       ? event?.data?.signedTransactionInfo
       : body.signedTransaction;
@@ -118,6 +133,7 @@ Deno.serve(async (request) => {
       current.inAppOwnershipType !== "PURCHASED" ||
       current.type !== "Auto-Renewable Subscription" ||
       renewal.originalTransactionId !== current.originalTransactionId ||
+      (renewal.productId != null && renewal.productId !== current.productId) ||
       !renewal.signedDate
     ) return reply(409);
     const state = sandboxState(
@@ -135,6 +151,8 @@ Deno.serve(async (request) => {
       p_transaction: current.transactionId,
       p_signed: Math.max(current.signedDate, renewal.signedDate),
       p_state: state,
+      p_event: event?.notificationUUID ?? null,
+      p_kind: event?.notificationType ?? null,
       p_end: new Date(
         state === "grace_period"
           ? renewal.gracePeriodExpiresDate!

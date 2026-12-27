@@ -43,15 +43,17 @@ class _NotificationTargetScreenState extends State<NotificationTargetScreen> {
       return null;
     }
     final client = Supabase.instance.client;
+    if (widget.table == 'grace_room_messages') {
+      final room = await client
+          .rpc('grace_participate', params: {'op': 'locate', 'msg': widget.id});
+      return room is String ? GraceRoomChatScreen(roomId: room) : null;
+    }
     final row = await client
         .from(widget.table)
         .select()
         .eq('id', widget.id)
         .maybeSingle();
     if (row == null) return null;
-    if (widget.table == 'grace_room_messages') {
-      return GraceRoomChatScreen(roomId: row['room_id'].toString());
-    }
     if (widget.table == 'direct_messages' ||
         widget.table == 'direct_conversations') {
       final conversationRow = widget.table == 'direct_conversations'

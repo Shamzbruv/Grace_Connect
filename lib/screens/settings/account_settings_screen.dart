@@ -160,7 +160,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Request Account Deletion?'),
-        content: Column(
+        content: SingleChildScrollView(
+            child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text(
@@ -176,7 +177,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               ),
             ),
           ],
-        ),
+        )),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -196,7 +197,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         await AccountDeletionService().requestDeletion(
           reason: reasonController.text,
         );
-        await Supabase.instance.client.auth.signOut();
+        await Supabase.instance.client.auth.signOut(scope: SignOutScope.global);
         if (mounted) {
           Navigator.of(context)
               .pushNamedAndRemoveUntil('/login', (route) => false);
@@ -204,9 +205,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
+            const SnackBar(
                 content: Text(
-                    'Error requesting account deletion: $e. Please re-login and try again.')),
+                    'Unable to confirm deletion or sign-out. Sign in again or contact support@graceconnect.app.')),
           );
         }
       } finally {

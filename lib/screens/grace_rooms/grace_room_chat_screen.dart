@@ -32,7 +32,7 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
   final ScrollController _scrollController = ScrollController();
   late Future<GraceRoom?> _roomFuture;
   late Stream<GraceRoom?> _roomStream;
-  StreamSubscription<List<GraceRoomMessage>>? _messagesSubscription;
+
   List<GraceRoomMessage> _fallbackMessages = const [];
   Timer? _presenceTimer;
   Timer? _messageRefreshTimer;
@@ -40,24 +40,8 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
   int _messageRevision = 0;
   bool _messageLoadFailed = false;
   bool _sending = false;
-  final _safety = ModerationService();
-  Set<String>? _blocked;
-  bool _safetyFailed = false;
+  String? _alias;
   DateTime? _lastSent;
-
-  Future<void> _loadBlocks() async {
-    try {
-      final ids = await _safety.blockedUserIds();
-      if (mounted) {
-        setState(() {
-          _blocked = ids;
-          _safetyFailed = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _safetyFailed = true);
-    }
-  }
 
   void _notice(String value) {
     if (mounted) {
@@ -72,13 +56,15 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
       return;
     }
     try {
-      if (action == 'block' && message.authorId.isNotEmpty) {
-        await _safety.blockUser(
-            churchId: ModerationService.globalScopeId,
-            blockedUserId: message.authorId);
-        if (mounted) {
-          setState(() => _blocked = {...?_blocked, message.authorId});
-        }
+      if (action == 'block') {
+        await _service.block(message);
+        if (!mounted) return;
+        setState(() {
+          _messageRevision++;
+          _fallbackMessages = _fallbackMessages
+              .where((m) => m.anonymousName != message.anonymousName)
+              .toList();
+        });
         _notice('Blocked. Their room messages are hidden.');
         return;
       }
@@ -99,14 +85,7 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                     child: const Text('Cancel'))
               ]));
       if (reason == null || !mounted) return;
-      await _safety.reportContent(
-          churchId: ModerationService.globalScopeId,
-          contentType: 'grace_room_message',
-          contentId: message.id,
-          reportedUserId: message.authorId.isEmpty ? null : message.authorId,
-          reason: reason,
-          description: message.body,
-          metadata: {'room_id': message.roomId});
+      await _service.report(message, reason);
       _notice('Report submitted for review.');
     } catch (_) {
       _notice(
@@ -117,25 +96,10 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
   @override
   void initState() {
     super.initState();
-    unawaited(_loadBlocks());
+
     WidgetsBinding.instance.addObserver(this);
     _roomFuture = _service.fetchRoom(widget.roomId);
     _roomStream = _service.watchRoom(widget.roomId);
-    _messagesSubscription = _service.watchMessages(widget.roomId).listen(
-      (messages) {
-        if (!mounted) return;
-        setState(() {
-          _messageRevision++;
-          _fallbackMessages = messages;
-          _messageLoadFailed = false;
-        });
-        _scrollToLatest();
-      },
-      onError: (Object error) {
-        debugPrint('Grace Room live connection interrupted: $error');
-        unawaited(_refreshMessages());
-      },
-    );
     _joinAndPrime();
   }
 
@@ -144,7 +108,7 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
     WidgetsBinding.instance.removeObserver(this);
     _presenceTimer?.cancel();
     _messageRefreshTimer?.cancel();
-    unawaited(_messagesSubscription?.cancel());
+
     unawaited(_service.leaveRoom(widget.roomId));
     _messageController.dispose();
     _scrollController.dispose();
@@ -168,10 +132,9 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
     await _refreshMessages();
     if (!mounted) return;
     _messageRefreshTimer?.cancel();
-    // Reconcile missed events after a network interruption and expire messages
-    // even when no new database event arrives. Realtime remains the fast path.
+    // Only fetch the server-filtered feed. Never stream raw tables.
     _messageRefreshTimer = Timer.periodic(
-      const Duration(seconds: 15),
+      const Duration(seconds: 6),
       (_) => unawaited(_refreshMessages()),
     );
   }
@@ -189,7 +152,11 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
       });
       _scrollToLatest();
     } catch (_) {
-      if (mounted) setState(() => _messageLoadFailed = true);
+      if (mounted)
+        setState(() {
+          _fallbackMessages = const [];
+          _messageLoadFailed = true;
+        });
     } finally {
       _refreshingMessages = false;
     }
@@ -217,9 +184,14 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
 
   Future<void> _sendPresenceHeartbeat() async {
     try {
-      await _service.heartbeatRoom(widget.roomId);
-    } catch (error) {
-      debugPrint('Could not refresh Grace Room presence: $error');
+      final alias = await _service.heartbeatRoom(widget.roomId);
+      if (mounted && alias != _alias) setState(() => _alias = alias);
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          _alias = null;
+          _fallbackMessages = const [];
+        });
     }
   }
 
@@ -244,13 +216,15 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
       if (!mounted) return;
       _lastSent = DateTime.now();
       _messageController.clear();
+      _notice('Submitted for moderator review.');
       await _refreshMessages();
       _scrollToLatest(force: true);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Could not send your message. Please retry.')),
+            content: Text(
+                'Check your message for personal details or wait and retry.')),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -272,26 +246,12 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                   stream: _roomStream,
                   initialData: room,
                   builder: (context, snapshot) =>
-                      _RoomHeader(room: snapshot.data ?? room),
+                      _RoomHeader(room: snapshot.data ?? room, alias: _alias),
                 ),
               Expanded(
                 child: Builder(
                   builder: (context) {
-                    if (_safetyFailed) {
-                      return Center(
-                          child: TextButton(
-                              onPressed: _loadBlocks,
-                              child: const Text('Retry loading block list')));
-                    }
-                    final blocked = _blocked;
-                    if (blocked == null) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    final messages = _fallbackMessages
-                        .where((m) => !blocked.contains(m.authorId))
-                        .toList();
-                    final currentUserId =
-                        Supabase.instance.client.auth.currentUser?.id;
+                    final messages = _fallbackMessages;
                     final notice = _messageLoadFailed && messages.isEmpty
                         ? 'Room messages are not available yet.'
                         : messages.isEmpty
@@ -331,7 +291,7 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                             (includeScripture ? 1 : 0) -
                             (notice == null ? 0 : 1);
                         final message = messages[messageIndex];
-                        final isMine = message.authorId == currentUserId;
+                        final isMine = message.mine;
                         return Align(
                           alignment: isMine
                               ? Alignment.centerRight
@@ -347,7 +307,9 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                                       : CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      message.anonymousName,
+                                      message.pending
+                                          ? '${message.anonymousName} · Awaiting review'
+                                          : message.anonymousName,
                                       style: Theme.of(context)
                                           .textTheme
                                           .labelMedium
@@ -366,11 +328,9 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                                           const PopupMenuItem(
                                               value: 'report',
                                               child: Text('Report message')),
-                                          if (message.authorId.isNotEmpty)
-                                            const PopupMenuItem(
-                                                value: 'block',
-                                                child:
-                                                    Text('Block participant')),
+                                          const PopupMenuItem(
+                                              value: 'block',
+                                              child: Text('Block participant')),
                                         ],
                                       ),
                                   ],
@@ -428,7 +388,8 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
                               Theme.of(context).colorScheme.onPrimary,
                         ),
                         tooltip: 'Send',
-                        onPressed: _sending ? null : _sendMessage,
+                        onPressed:
+                            _sending || _alias == null ? null : _sendMessage,
                         icon: _sending
                             ? const SizedBox(
                                 width: 16,
@@ -451,7 +412,8 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
 }
 
 class _RoomHeader extends StatelessWidget {
-  const _RoomHeader({required this.room});
+  const _RoomHeader({required this.room, required this.alias});
+  final String? alias;
 
   final GraceRoom room;
 
@@ -498,7 +460,7 @@ class _RoomHeader extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Messages vanish after 24 hours.',
+            '${alias ?? "Verified account required"} · Moderated before sharing. Posts visible for 24 hours. Reports may be retained. Keep names and contact details private. Help: support@graceconnect.app',
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,

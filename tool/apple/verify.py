@@ -40,7 +40,7 @@ for row in entries:
 print('Host, extension, schemes, entitlements and icon references verified')
 def firebase(path):
     fb=read(path)
-    require(fb['BUNDLE_ID']==host and fb['PROJECT_ID']=='graceconnect-9a97c' and fb['API_KEY'] and fb['GOOGLE_APP_ID'],'Mismatched Firebase configuration')
+    require(fb['BUNDLE_ID']==host and fb['PROJECT_ID']=='graceconnect-9a97c' and re.fullmatch(r'AIza[0-9A-Za-z_-]{35}',fb['API_KEY']) and re.fullmatch(r'1:[0-9]+:ios:[0-9a-f]+',fb['GOOGLE_APP_ID']),'Mismatched Firebase configuration')
 if not opt.compile_only:firebase('ios/Runner/GoogleService-Info.plist')
 if not opt.app: raise SystemExit(0)
 app=opt.app
@@ -62,6 +62,6 @@ require(len(sounds)==6 and all((app/f.name).read_bytes()==f.read_bytes() for f i
 if not opt.compile_only:
     firebase(app/'GoogleService-Info.plist')
     key=read(app/'Info.plist').get('GoogleMapsApiKey','')
-    require(key and not key.startswith('$('),'Missing Maps configuration')
+    require(re.fullmatch(r'AIza[0-9A-Za-z_-]{35}',key),'Missing Maps configuration')
 for manifest in app.rglob('PrivacyInfo.xcprivacy'):read(manifest)
 print('Privacy manifests packaged:',len(list(app.rglob('PrivacyInfo.xcprivacy'))))

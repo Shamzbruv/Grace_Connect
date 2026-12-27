@@ -86,6 +86,11 @@ final class AppleServices {
         try await AppStore.showManageSubscriptions(in: scene)
         result(nil); return
       }
+      func matchesPeriod(_ id: String, _ subscription: Product.SubscriptionInfo) -> Bool {
+        let period = subscription.subscriptionPeriod
+        return period.unit == (id.hasSuffix(".annual") ? .year : .month)
+          && period.value == (id.hasSuffix(".quarterly") ? 3 : 1)
+      }
       if method == "catalog" {
         if listener == nil {
           listener = Task { [weak self] in
@@ -98,7 +103,7 @@ final class AppleServices {
         let available = try await Product.products(for: ids)
         var rows: [[String: Any]] = []
         for id in ids {
-          guard let product = available.first(where: { $0.id == id }), let sub = product.subscription else { continue }
+          guard let product = available.first(where: { $0.id == id }), let sub = product.subscription, matchesPeriod(id, sub) else { continue }
           let eligible = await sub.isEligibleForIntroOffer
           let offer = sub.introductoryOffer
           let trial = eligible && offer?.paymentMode == .freeTrial && offer?.period.unit == .month &&
@@ -129,7 +134,7 @@ final class AppleServices {
       guard method == "purchase", let id = args["id"], ids.contains(id),
         let token = UUID(uuidString: args["token"] ?? ""),
         let product = try await Product.products(for: [id]).first, product.displayPrice == args["price"],
-        let sub = product.subscription else { result(fail); return }
+        let sub = product.subscription, matchesPeriod(id, sub) else { result(fail); return }
       if #available(iOS 16, *) {
         guard case .verified(let app) = try await AppTransaction.shared,
               app.environment == .sandbox || app.environment == .xcode else { result(fail); return }
@@ -140,7 +145,7 @@ final class AppleServices {
       }
       if args["trial"] == "true" {
         guard await sub.isEligibleForIntroOffer, sub.introductoryOffer?.paymentMode == .freeTrial,
-          sub.introductoryOffer?.period.unit == .month, sub.introductoryOffer?.period.value == 1 else { result(fail); return }
+          sub.introductoryOffer?.period.unit == .month, sub.introductoryOffer?.period.value == 1, sub.introductoryOffer?.periodCount == 1 else { result(fail); return }
       }
       switch try await product.purchase(options: [.appAccountToken(token)]) {
       case .success(let item):

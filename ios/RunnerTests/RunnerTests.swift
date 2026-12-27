@@ -25,6 +25,18 @@ final class RunnerTests: XCTestCase {
     // No purchase, sync, transaction mutation or network billing endpoint.
     func testLocalSubscriptionMetadata() async throws {
         let file = try XCTUnwrap(Bundle(for: RunnerTests.self).url(forResource: "GraceConnect", withExtension: "storekit"))
+        struct Fixture: Decodable {
+            struct Group: Decodable {
+                struct Plan: Decodable { let productID, displayPrice: String }
+                let subscriptions: [Plan]
+            }
+            let subscriptionGroups: [Group]
+        }
+        let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: file))
+        let prices = Dictionary(uniqueKeysWithValues: fixture.subscriptionGroups.flatMap(\.subscriptions).map {
+            ($0.productID, Decimal(string: $0.displayPrice, locale: Locale(identifier: "en_US_POSIX")))
+        })
+        XCTAssertEqual(prices.count, 25)
         let session = try SKTestSession(contentsOf: file)
         session.resetToDefaultState()
         session.disableDialogs = true
@@ -47,6 +59,7 @@ final class RunnerTests: XCTestCase {
         for item in items {
             let sub = try XCTUnwrap(item.subscription)
             XCTAssertFalse(item.displayPrice.isEmpty)
+            XCTAssertEqual(item.price, try XCTUnwrap(prices[item.id] ?? nil))
             XCTAssertEqual(sub.subscriptionPeriod.unit, item.id.hasSuffix(".annual") ? .year : .month)
             XCTAssertEqual(sub.subscriptionPeriod.value, item.id.hasSuffix(".quarterly") ? 3 : 1)
             let offer = try XCTUnwrap(sub.introductoryOffer)
