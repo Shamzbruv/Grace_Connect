@@ -58,7 +58,8 @@ import native_geofence
     #if DEBUG && targetEnvironment(simulator)
     // Only the isolated screenshot target asks for this channel. Never expose
     // this interface in a device build or allow arbitrary paths from Dart.
-    if let scene = ProcessInfo.processInfo.environment["GC_SCENE"],
+    if let scene = ProcessInfo.processInfo.environment["GC_SCENE"] ??
+        UserDefaults.standard.string(forKey: "GraceReviewScene"),
        ["studio", "reading"].contains(scene),
        let controller = window?.rootViewController as? FlutterViewController {
       let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]

@@ -17,6 +17,8 @@ pbx=pathlib.Path('ios/Runner.xcodeproj/project.pbxproj').read_text()
 require(pbx.count('GC_HOST_BUNDLE = '+host+';')==3 and 'com.example' not in pbx,'Wrong host configuration')
 require(pbx.count('PRODUCT_BUNDLE_IDENTIFIER = "$(GC_HOST_BUNDLE).GraceWidgets";')==3,'Wrong widget configuration')
 require('GoogleService-Info.plist in Sources' not in pbx and 'copy_firebase.sh' in pbx,'Firebase phase')
+debug = pbx.split('97C147061CF9000F007C117D /* Debug */ = {', 1)[1].split('name = Debug;', 1)[0]
+require('SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";' in debug, 'Missing Swift DEBUG for Runner')
 require('GRACE_STOREKIT_SANDBOX' not in pbx,'Sandbox flag in shared project')
 for name in ['Runner','GraceWidgets']:
     src=pathlib.Path('ios')/name
