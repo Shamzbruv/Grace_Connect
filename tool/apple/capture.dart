@@ -10,18 +10,26 @@ import 'package:grace_connect/theme/app_theme.dart';
 void main() {
   if (!kDebugMode ||
       !Platform.isIOS ||
-      !Platform.environment.containsKey('SIMULATOR_UDID')) {
+      !(Platform.environment.containsKey('SIMULATOR_UDID') ||
+          Platform.environment.containsKey('SIMULATOR_DEVICE_NAME'))) {
     throw StateError('This target is restricted to the iOS simulator.');
   }
   WidgetsFlutterBinding.ensureInitialized();
-  final marker = File('${Directory.systemTemp.path}/grace-review-ready');
-  final failure = File('${Directory.systemTemp.path}/grace-review-error');
+  final scene =
+      Platform.environment['GC_SCENE'] == 'reading' ? 'reading' : 'studio';
+  final folder = Directory('${Platform.environment['HOME']}/Documents')
+    ..createSync(recursive: true);
+  debugPrint('GraceScene starting $scene');
+  final marker = File('${folder.path}/grace-review-ready');
+  final failure = File('${folder.path}/grace-review-error');
   FlutterError.onError = (details) {
+    debugPrint('GraceScene exception ${details.exception.runtimeType}');
     failure.writeAsStringSync(details.exception.runtimeType.toString());
     FlutterError.presentError(details);
   };
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    marker.writeAsStringSync(Platform.environment['GC_SCENE'] ?? 'studio');
+    debugPrint('GraceScene ready $scene');
+    marker.writeAsStringSync(scene);
   });
   runApp(MaterialApp(
     debugShowCheckedModeBanner: false,

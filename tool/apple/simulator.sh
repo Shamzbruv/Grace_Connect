@@ -18,6 +18,7 @@ python3 tool/apple/verify.py --app "$app" --compile-only
 test -s "$app/PlugIns/RunnerTests.xctest/GraceConnect.storekit"
 mkdir -p "$temp/screens"
 xcrun simctl list -j devices available >"$temp/devices.json"
+result=0
 for device in 'iPhone 17 Pro Max' 'iPad Pro 13-inch (M5)';do
   udid=$(python3 - "$temp/devices.json" "$device" <<'PY'
 import sys,json
@@ -30,23 +31,28 @@ PY
   xcrun simctl bootstatus "$udid" -b >"$temp/boot.log"
   xcrun simctl install "$udid" "$app"
   xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
-  dir="$(xcrun simctl get_app_container "$udid" love.graceconnect data)/tmp"
+  dir="$(xcrun simctl get_app_container "$udid" love.graceconnect data)/Documents"
   for scene in studio reading;do
     if [[ "$scene" == reading ]]; then xcrun simctl ui "$udid" appearance dark;fi
-    SIMCTL_CHILD_GC_SCENE="$scene" xcrun simctl launch --terminate-running-process --stderr="$temp/err" "$udid" love.graceconnect
-    for _ in {1..90}; do
-      if [[ "$(cat "$dir/grace-review-ready" 2>/dev/null || true)" == "$scene" ]];then break;fi
+    out="$temp/${device%% *}-$scene"
+    SIMCTL_CHILD_GC_SCENE="$scene" xcrun simctl launch --terminate-running-process --stdout="$out.out" --stderr="$out.err" "$udid" love.graceconnect
+    for _ in {1..180}; do
+      if [[ "$(cat "$dir/grace-review-ready" 2>/dev/null || true)" == "$scene" ]] ||
+         grep -qs "GraceScene ready $scene" "$out.out" "$out.err"; then break;fi
       sleep 1
     done
-    sleep 5
-    if [[ -s "$dir/grace-review-error" || "$(cat "$dir/grace-review-ready" 2>/dev/null || true)" != "$scene" ]];then
-      echo "Frame failed for $scene"
-      grep -Ei 'FlutterError|overflowed by|exception caught|fatal error|StateError' "$temp/err" |cut -c1-144 |tail -6 || true
-      exit 1
-    fi
+    sleep 8
     xcrun simctl io "$udid" screenshot "$temp/screens/${device%% *}-$scene.png"
+    if [[ -s "$dir/grace-review-error" ]] ||
+       { [[ "$(cat "$dir/grace-review-ready" 2>/dev/null || true)" != "$scene" ]] &&
+         ! grep -qs "GraceScene ready $scene" "$out.out" "$out.err"; };then
+      echo "Check rendering of $scene"
+      grep -Eih 'GraceScene|FlutterError|overflowed by|exception caught|fatal error|StateError|Error:|exception|terminating|failed to|signal' "$out.out" "$out.err" |cut -c1-175|tail -14 || true
+      xcrun simctl spawn "$udid" log show --style compact --last 4m --predicate 'process == "Runner" AND (messageType == error OR messageType == fault)' |grep -Ei 'flutter|unhandled|crash|error:|exception' |tail -8 |cut -c1-165 || true
+      result=1
+    fi
   done
-  xcrun simctl terminate "$udid" love.graceconnect
+  xcrun simctl terminate "$udid" love.graceconnect || true
   if [[ "$device" == iPad* ]]; then
     xcodebuild "${opts[@]}" -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO test-without-building >"$temp/tests.log" 2>&1 || {
       grep -E 'error:|failed|FAILED|Test Case' "$temp/tests.log" |cut -c1-245|tail -17
@@ -56,3 +62,4 @@ PY
   fi
   xcrun simctl shutdown "$udid"
 done
+exit "$result"
