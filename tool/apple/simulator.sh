@@ -23,17 +23,17 @@ LC_ALL=C grep -aq 'love.graceconnect/simulator' "$app/Runner" || LC_ALL=C grep -
 mkdir -p "$temp/screens"
 xcrun simctl list -j devices available >"$temp/devices.json"
 result=0
-# Avoid the empty StoreKitTest catalogue reported on 26.4/26.5 (FB22237318).
+# Exercise the affected runtime directly. Empty products must fail (FB22237318).
 # This selects the test runtime only. Release keeps the current SDK.
 for device in 'iPhone 17 Pro Max' 'iPad Pro 13-inch (M5)';do
   udid=$(python3 - "$temp/devices.json" "$device" <<'PY'
 import sys,json
 devices=json.load(open(sys.argv[1]))['devices']
-print(next(d['udid'] for key in sorted(devices,reverse=True) if key.endswith('.iOS-26-2')
+print(next(d['udid'] for key in sorted(devices,reverse=True) if key.endswith('.iOS-26-5')
            for d in devices[key] if d['name']==sys.argv[2] and d['isAvailable']))
 PY
 )
-  echo "Checking $device on iOS 26.2"
+  echo "Checking $device on iOS 26.5"
   xcrun simctl bootstatus "$udid" -b >"$temp/boot.log"
   xcrun simctl install "$udid" "$app"
   xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
