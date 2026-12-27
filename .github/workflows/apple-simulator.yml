@@ -1,0 +1,29 @@
+name: Apple simulator rehearsal
+on:
+  push:
+    branches: [prep/apple-2.0.4-46]
+    paths: ['.github/workflows/apple-simulator.yml', 'tool/apple/simulator.sh', 'tool/apple/capture.dart', 'ios/RunnerTests/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  devices:
+    runs-on: macos-26-intel
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          flutter-version: '3.32.8'
+      - run: flutter pub get --enforce-lockfile
+      - run: bash tool/apple/simulator.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ !cancelled() }}
+        with:
+          name: synthetic-simulator-screens-${{ github.run_id }}
+          path: ${{ runner.temp }}/screens/*.png
+          retention-days: 1
+          if-no-files-found: ignore
