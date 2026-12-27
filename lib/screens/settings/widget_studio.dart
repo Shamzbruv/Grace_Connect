@@ -345,7 +345,9 @@ class _WidgetStudioScreenState extends State<WidgetStudioScreen> {
               child: const Text('Add to Home Screen')),
         const SizedBox(height: 10),
         Text(mode == 0
-            ? 'Touch and hold your Home Screen. Open the widget gallery and find Grace Connect. Choose a size or drag the handles where supported.'
+            ? device == StudioDevice.android
+                ? 'Touch and hold your Home Screen. Open the widget gallery and find Grace Connect. Choose a size or drag the handles where supported.'
+                : 'Touch and hold the Home Screen. Open the widget gallery, find Grace Connect and choose a size. Tap Add Widget.'
             : device != StudioDevice.android
                 ? 'Touch and hold your Lock Screen. Choose Customize → Lock Screen → Add Widgets → Grace Connect. Apple controls colour and space.'
                 : 'Look for Grace Connect in your Lock Screen widget picker. If your device has no picker, use Wallpaper instead.'),
@@ -355,7 +357,9 @@ class _WidgetStudioScreenState extends State<WidgetStudioScreen> {
               'Tap the Lock Screen widget to pick Bible, Quiz or Events after unlocking.'),
         Text(mode == 1
             ? 'Lock Screen content can be visible to others. Availability depends on the device and OS.'
-            : 'Your launcher may adapt widget size, spacing and colours.'),
+            : device == StudioDevice.android
+                ? 'Your launcher may adapt widget size, spacing and colours.'
+                : 'Your Home Screen settings can change the widget’s appearance.'),
         if (isLocalPreview)
           const Text('Sample preview · Device settings stay unchanged.'),
       ],
