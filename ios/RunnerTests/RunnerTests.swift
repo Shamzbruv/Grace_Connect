@@ -24,7 +24,11 @@ final class RunnerTests: XCTestCase {
 
     // No purchase, sync, transaction mutation or network billing endpoint.
     func testLocalSubscriptionMetadata() async throws {
-        let session = try SKTestSession(configurationFileNamed: "GraceConnect")
+        let file = try XCTUnwrap(Bundle(for: RunnerTests.self).url(forResource: "GraceConnect", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: file)
+        session.resetToDefaultState()
+        session.disableDialogs = true
+        session.storefront = "USA"
         defer { withExtendedLifetime(session) {} }
         let tiers = ["0_50", "51_100", "101_150", "151_200", "201_300",
                      "301_400", "401_500", "501_700", "701_900", "901_1000"]
@@ -32,7 +36,13 @@ final class RunnerTests: XCTestCase {
             (index < 5 ? ["monthly", "quarterly", "annual"] : ["monthly", "quarterly"])
                 .map { "love.graceconnect.tier_" + tier + "." + $0 }
         }
-        let items = try await Product.products(for: ids)
+        // A clean simulator can take several seconds to start StoreKit services.
+        var items = [Product]()
+        for attempt in 0..<5 {
+            items = try await Product.products(for: ids)
+            if items.count == ids.count { break }
+            if attempt < 4 { try await Task.sleep(nanoseconds: 3_000_000_000) }
+        }
         XCTAssertEqual(Set(items.map(\.id)), Set(ids))
         for item in items {
             let sub = try XCTUnwrap(item.subscription)

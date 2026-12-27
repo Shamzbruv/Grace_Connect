@@ -3,7 +3,11 @@ set -eu
 src="$SRCROOT/Runner/GoogleService-Info.plist"
 dest="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist"
 if [ ! -s "$src" ]; then
-  if [ "${CODE_SIGNING_ALLOWED:-YES}" = NO ] && [ "${GC_COMPILE_ONLY:-NO}" = YES ]; then
+  if [ "${GC_COMPILE_ONLY:-NO}" = YES ] && {
+    [ "${CODE_SIGNING_ALLOWED:-YES}" = NO ] ||
+    { [ "${PLATFORM_NAME:-}" = iphonesimulator ] && [ "${CONFIGURATION:-}" = Debug ] &&
+      [ "${FLUTTER_TARGET:-}" = tool/apple/capture.dart ]; }
+  }; then
     rm -f "$dest"
     echo 'Compile-only build without Firebase runtime configuration'
     exit 0

@@ -55,6 +55,30 @@ import native_geofence
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    #if DEBUG && targetEnvironment(simulator)
+    // Only the isolated screenshot target asks for this channel. Never expose
+    // this interface in a device build or allow arbitrary paths from Dart.
+    if let scene = ProcessInfo.processInfo.environment["GC_SCENE"],
+       ["studio", "reading"].contains(scene),
+       let controller = window?.rootViewController as? FlutterViewController {
+      let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+      func mark(_ state: String) {
+        let file = directory.appendingPathComponent("grace-review-" + state)
+        try? scene.write(to: file, atomically: true, encoding: .utf8)
+        NSLog("GraceScene %@ %@", state, scene)
+      }
+      mark("native")
+      FlutterMethodChannel(name: "love.graceconnect/simulator", binaryMessenger: controller.binaryMessenger)
+        .setMethodCallHandler { call, result in
+          switch call.method {
+          case "scene": mark("started"); result(scene)
+          case "ready": mark("ready"); result(nil)
+          case "error": mark("error"); result(nil)
+          default: result(FlutterMethodNotImplemented)
+          }
+        }
+    }
+    #endif
     UNUserNotificationCenter.current().delegate = self
     // Region events can launch a headless Flutter engine while the app is
     // closed. Register its plugins before native_geofence is initialized.

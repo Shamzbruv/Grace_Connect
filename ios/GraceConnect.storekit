@@ -1,5 +1,5 @@
 {
-  "identifier": "GCAppleSandbox46",
+  "identifier": "B6395C9C",
   "nonRenewingSubscriptions": [],
   "products": [],
   "settings": {
@@ -10,12 +10,7 @@
   "subscriptionGroups": [
     {
       "id": "46001",
-      "localizations": [
-        {
-          "locale": "en_US",
-          "displayName": "Church access"
-        }
-      ],
+      "localizations": [],
       "name": "Church access",
       "subscriptions": [
         {

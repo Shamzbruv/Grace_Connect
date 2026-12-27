@@ -25,9 +25,9 @@ for level,tier in enumerate(tiers):
           localizations=[dict(description='Church access for the selected membership range.',displayName=title,locale='en_US')],
           productID=pid,recurringSubscriptionPeriod=period,referenceName=title,subscriptionGroupID='46001',type='RecurringSubscription'))
 assert len(products)==25
-config=dict(identifier='GCAppleSandbox46',nonRenewingSubscriptions=[],products=[],
+config=dict(identifier='B6395C9C',nonRenewingSubscriptions=[],products=[],
             settings={'_locale':'en_US','_storefront':'USA','_failTransactionsEnabled':False},
-            subscriptionGroups=[dict(id='46001',localizations=[dict(locale='en_US',displayName='Church access')],
+            subscriptionGroups=[dict(id='46001',localizations=[],
                              name='Church access',subscriptions=products)],version={'major':3,'minor':0})
 for name,data in [('docs/apple/products.csv',table.getvalue()),('ios/GraceConnect.storekit',json.dumps(config,indent=2,ensure_ascii=False)+'\n')]:
     if '--check' in sys.argv:

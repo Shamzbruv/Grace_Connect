@@ -6,7 +6,7 @@ temp="$RUNNER_TEMP"
 flutter build ios --simulator --debug --config-only --no-pub --target=tool/apple/capture.dart
 (cd ios && pod install --deployment)
 opts=(-workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug -sdk iphonesimulator
-      -derivedDataPath "$temp/Sim" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      -derivedDataPath "$temp/Sim" CODE_SIGN_IDENTITY=-
       GC_COMPILE_ONLY=YES ONLY_ACTIVE_ARCH=YES ARCHS="$(uname -m)" FLUTTER_TARGET=tool/apple/capture.dart
       FLUTTER_BUILD_NUMBER=46 FLUTTER_BUILD_NAME=2.0.4 COMPILER_INDEX_STORE_ENABLE=NO)
 xcodebuild "${opts[@]}" -destination 'generic/platform=iOS Simulator' build-for-testing >"$temp/sim-build.log" 2>&1 || {
@@ -16,6 +16,8 @@ xcodebuild "${opts[@]}" -destination 'generic/platform=iOS Simulator' build-for-
 app="$temp/Sim/Build/Products/Debug-iphonesimulator/Runner.app"
 python3 tool/apple/verify.py --app "$app" --compile-only
 test -s "$app/PlugIns/RunnerTests.xctest/GraceConnect.storekit"
+# Fail closed if Flutter selected the real application instead of the isolated entry point.
+LC_ALL=C grep -aq 'love.graceconnect/simulator' "$app/Frameworks/App.framework/flutter_assets/kernel_blob.bin"
 mkdir -p "$temp/screens"
 xcrun simctl list -j devices available >"$temp/devices.json"
 result=0
@@ -35,27 +37,30 @@ PY
   for scene in studio reading;do
     if [[ "$scene" == reading ]]; then xcrun simctl ui "$udid" appearance dark;fi
     out="$temp/${device%% *}-$scene"
-    SIMCTL_CHILD_GC_SCENE="$scene" xcrun simctl launch --terminate-running-process --stdout="$out.out" --stderr="$out.err" "$udid" love.graceconnect
-    for _ in {1..180}; do
+    SIMCTL_CHILD_GC_SCENE="$scene" xcrun simctl launch --terminate-running-process --stdout="$out.out" --stderr="$out.err" "$udid" love.graceconnect --enable-checked-mode --verify-entry-points
+    for _ in {1..75}; do
       if [[ "$(cat "$dir/grace-review-ready" 2>/dev/null || true)" == "$scene" ]] ||
          grep -qs "GraceScene ready $scene" "$out.out" "$out.err"; then break;fi
       sleep 1
     done
-    sleep 8
+    sleep 10
+    for state in native started ready error; do
+      if [[ "$(cat "$dir/grace-review-$state" 2>/dev/null || true)" == "$scene" ]]; then echo "GraceScene $state $scene"; fi
+    done
     xcrun simctl io "$udid" screenshot "$temp/screens/${device%% *}-$scene.png"
     if [[ -s "$dir/grace-review-error" ]] ||
        { [[ "$(cat "$dir/grace-review-ready" 2>/dev/null || true)" != "$scene" ]] &&
          ! grep -qs "GraceScene ready $scene" "$out.out" "$out.err"; };then
       echo "Check rendering of $scene"
       grep -Eih 'GraceScene|FlutterError|overflowed by|exception caught|fatal error|StateError|Error:|exception|terminating|failed to|signal' "$out.out" "$out.err" |cut -c1-175|tail -14 || true
-      xcrun simctl spawn "$udid" log show --style compact --last 4m --predicate 'process == "Runner" AND (messageType == error OR messageType == fault)' |grep -Ei 'flutter|unhandled|crash|error:|exception' |tail -8 |cut -c1-165 || true
+      xcrun simctl spawn "$udid" log show --style compact --last 4m --predicate 'process == "Runner"' |grep -Ei 'GraceScene|flutter|unhandled|crash|error:|exception|dart' |sed -E 's@https?://[^ ]+@[url]@g'|tail -16 |cut -c1-165 || true
       result=1
     fi
   done
   xcrun simctl terminate "$udid" love.graceconnect || true
   if [[ "$device" == iPad* ]]; then
     xcodebuild "${opts[@]}" -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO test-without-building >"$temp/tests.log" 2>&1 || {
-      grep -E 'error:|failed|FAILED|Test Case' "$temp/tests.log" |cut -c1-245|tail -17
+      grep -Ei 'StoreKit|error:|failed|FAILED|Test Case' "$temp/tests.log" |cut -c1-245|tail -17
       exit 1
     }
     grep -E 'Test Case|Executed .* tests|TEST SUCCEEDED' "$temp/tests.log" |tail -10
