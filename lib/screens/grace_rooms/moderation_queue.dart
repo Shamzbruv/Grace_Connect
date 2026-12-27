@@ -37,9 +37,10 @@ class _ModerationQueueState extends State<ModerationQueue> {
     try {
       await widget.service.decide(row['id'] as String, action);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Could not apply decision. Refresh and try again.')));
+      }
     } finally {
       if (mounted) {
         busy = false;
@@ -60,14 +61,17 @@ class _ModerationQueueState extends State<ModerationQueue> {
           child: FutureBuilder<List<Map>>(
               future: items,
               builder: (context, snapshot) {
-                if (snapshot.hasError)
+                if (snapshot.hasError) {
                   return const Center(child: Text('Review unavailable.'));
-                if (snapshot.connectionState != ConnectionState.done)
+                }
+                if (snapshot.connectionState != ConnectionState.done) {
                   return const Center(child: CircularProgressIndicator());
+                }
                 final rows = snapshot.requireData;
-                if (rows.isEmpty)
+                if (rows.isEmpty) {
                   return const Center(
                       child: Text('No posts waiting for review.'));
+                }
                 return ListView.builder(
                     itemCount: rows.length,
                     itemBuilder: (context, i) {

@@ -254,8 +254,9 @@ class GraceRoomsService {
 
   Future<dynamic> _room(String op, String id,
       {String? msg, String? content}) async {
-    if (_userId == null || !_permanentRoomIds.contains(id))
+    if (_userId == null || !_permanentRoomIds.contains(id)) {
       throw StateError('Room unavailable');
+    }
     return _supabase.rpc('grace_participate',
         params: {'op': op, 'r': id, 'msg': msg, 'content': content});
   }

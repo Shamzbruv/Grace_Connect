@@ -42,13 +42,19 @@ Apply the database migration before deploying `google-play-church-billing`. Enab
 | `PLAY_BILLING_TEST_CHURCH_ID` | Approved test church ID |
 | `PLAY_BILLING_MODE` | `test` during internal verification, then `production` |
 
-The December 2026 test deployment uses migration `20261213230840_isolate_google_play_test_checkouts`. The test church secret must match the Bull Bay NTCOG identifier pinned in the billing function and database. Only an authorized church leader may start checkout for the server-calculated tier. Test checkout permits the existing church trial, with no changes to production access. Real purchases are rejected in test mode. The ordinary production checkout remains monthly and has no bypass.
+The December 2026 test deployment uses migration `20261213230840_isolate_google_play_test_checkouts`. The test church secret must match the Bull Bay NTCOG identifier pinned in the billing function and database. Only an authorized church leader may start checkout for the server-calculated tier. Test checkout permits the existing church trial, with no changes to production access. Real purchases are rejected in test mode. The production path has no trial bypass. It supports every eligible billing period and preserves the legacy monthly default.
 
 Google Play license tests are recorded only in `private.google_play_test_checkouts`. This table is outside the live subscription, payment and reporting paths. The service matches the church, account, checkout, exact product, base plan and offer. Renewals and expiry update only the isolated record. No test grants, extends or revokes church access on Android or web. Verify test settlement in the private table and confirm the original trial on both clients. The trial alone cannot prove purchase success.
 
 An authenticated RTDN test message in test mode runs a read-only draft catalog check. Inspect the function logs for the matching test notification and counts of plans and free offers. This does not validate a Play transaction.
 
 The app receives the purchase token from Google Play. The server re-reads the purchase from Google, matches it against the original church checkout, and acknowledges an eligible transaction after recording the result in the appropriate billing path. Google notifications re-read that same purchase on changes to renewal, cancellation, hold, or expiry.
+
+## December 27 production preparation
+
+Version 7 on Supabase is still in test mode. The service-only catalogue check reads Play without requesting a purchase. The Jamaica catalogue returned three active plans and three active offers in the first tier. The other 22 plans and offers were drafts. The [USD reference](apple/play-jm-usd.json) records the Play response, including the distinct quarterly and annual amounts. Keep using the Play Billing Library for customer-facing prices.
+
+Migrations 20261227125116 and 20261227125329 bind production checkout selection to the verified product, period and offer, and authorize read-only catalogue diagnostics. Both reject ordinary clients. The release app declines a test-mode catalogue. Do not open production until the intended plans are active and purchase acknowledgement, cancellation, expiry and shared access are confirmed with a separately authorized license test. Use an internal testing client for that test. A production switch affects already installed clients.
 
 ## Internal test
 

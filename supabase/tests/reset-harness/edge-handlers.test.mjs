@@ -91,9 +91,18 @@ test("catalog grants the trial exception only in test mode for the approved chur
     productId: "grace_connect_tier_0_50",
     testMode: false,
     trialBypass: false,
-    basePlanIds: ["monthly"],
+    basePlanIds: ["monthly","quarterly","annual"],
     basePlanId: "monthly",
   });
+  for (const tierCode of ["tier_0_50","tier_51_100","tier_101_150","tier_151_200","tier_201_300",
+      "tier_301_400","tier_401_500","tier_501_700","tier_701_900","tier_901_1000"]) {
+    church.calculatedTier.tierCode = tierCode;
+    const current = await catalog();
+    assert.equal(current.productId,"grace_connect_"+tierCode);
+    assert.equal(current.trialBypass,false);
+    assert.deepEqual(current.basePlanIds, Number(tierCode.split("_")[2])<=300
+      ? ["monthly","quarterly","annual"] : ["monthly","quarterly"]);
+  }
 });
 
 test("delivery checks authorization, routes both payloads and records retry outcomes without FCM", async () => {

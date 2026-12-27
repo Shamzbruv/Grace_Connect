@@ -152,11 +152,12 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
       });
       _scrollToLatest();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _fallbackMessages = const [];
           _messageLoadFailed = true;
         });
+      }
     } finally {
       _refreshingMessages = false;
     }
@@ -187,11 +188,12 @@ class _GraceRoomChatScreenState extends State<GraceRoomChatScreen>
       final alias = await _service.heartbeatRoom(widget.roomId);
       if (mounted && alias != _alias) setState(() => _alias = alias);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _alias = null;
           _fallbackMessages = const [];
         });
+      }
     }
   }
 
